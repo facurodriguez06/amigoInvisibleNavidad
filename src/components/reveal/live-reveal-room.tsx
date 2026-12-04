@@ -383,16 +383,16 @@ export function LiveRevealRoom({ code }: { code: string }) {
       <PineBoughCorner className="pointer-events-none fixed top-14 left-0 z-0 hidden h-32 w-48 lg:block" />
       <PineBoughCorner className="pointer-events-none fixed top-14 right-0 z-0 hidden h-32 w-48 -scale-x-100 lg:block" />
 
-      <div className="fixed top-16 left-4 z-10 hidden gap-2.5 xl:flex">
+      <div className="fixed top-16 left-6 z-10 hidden gap-2.5 2xl:flex">
         <InteractiveBauble
           variant="crimson"
-          className="h-36 w-14"
+          className="h-32 w-12"
           pitchIndex={0}
           idleClass="animate-bauble-slow"
         />
         <InteractiveHangingStar
           variant="gold"
-          className="h-38 w-14"
+          className="h-36 w-13"
           noteIndex={1}
           idleClass="animate-bauble-slower"
         />
@@ -403,7 +403,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
           idleClass="animate-bauble-slow"
         />
       </div>
-      <div className="fixed top-16 right-4 z-10 hidden gap-2.5 xl:flex">
+      <div className="fixed top-16 right-6 z-10 hidden gap-2.5 2xl:flex">
         <InteractiveBauble
           variant="snowflake"
           className="h-26 w-11"
@@ -412,13 +412,13 @@ export function LiveRevealRoom({ code }: { code: string }) {
         />
         <InteractiveHangingStar
           variant="gold"
-          className="h-38 w-14"
+          className="h-36 w-13"
           noteIndex={4}
           idleClass="animate-bauble-slower"
         />
         <InteractiveBauble
           variant="crimson"
-          className="h-36 w-14"
+          className="h-32 w-12"
           pitchIndex={3}
           idleClass="animate-bauble-slow"
         />

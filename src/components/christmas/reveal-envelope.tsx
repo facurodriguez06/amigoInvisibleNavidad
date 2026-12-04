@@ -6,7 +6,10 @@ import {
   type DareCategory,
 } from "@/lib/domain/dares";
 import {
+  CandyCaneBow,
   ChristmasStar,
+  ChristmasWreath,
+  GiftBoxIllustration,
   HolidayBells,
   HollySprig,
   PineCornerOrnament,
@@ -32,7 +35,7 @@ interface RevealEnvelopeProps {
 }
 
 const COUNTDOWN_TOTAL_SECONDS = 2.0;
-const RING_RADIUS = 58;
+const RING_RADIUS = 62;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function RevealEnvelope({
@@ -59,8 +62,8 @@ export function RevealEnvelope({
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
     setTilt({
-      rx: Number((-y * 5).toFixed(2)),
-      ry: Number((x * 6).toFixed(2)),
+      rx: Number((-y * 3.5).toFixed(2)),
+      ry: Number((x * 4.5).toFixed(2)),
     });
   }
 
@@ -72,30 +75,33 @@ export function RevealEnvelope({
     ? {}
     : {
         transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-        transition: "transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+        transition: "transform 0.24s cubic-bezier(0.16, 1, 0.3, 1)",
       };
 
+  /* ================================
+     PHASE 3: CELEBRATORY REVEAL CARD
+     ================================ */
   if (isRevealed) {
     return (
       <div
         key={`revealed-${stepNumber}`}
-        className="perspective-stage relative mx-auto w-full max-w-2xl"
+        className="perspective-stage relative mx-auto w-full max-w-4xl"
         onMouseMove={handlePointerMove}
         onMouseLeave={handlePointerLeave}
       >
         <div style={tiltStyle}>
-          {/* Opened Envelope Inner Lining + Unfolding 3D Top Flap */}
+          {/* Opened Envelope Top Flap Accent */}
           <div
             aria-hidden="true"
-            className="relative mx-auto h-7 w-[90%] overflow-visible rounded-t-3xl border-x border-t border-gold-500 bg-pine-950"
+            className="relative mx-auto h-6 w-[88%] overflow-visible rounded-t-3xl border-x border-t border-gold-500 bg-pine-950"
           >
             <svg
-              viewBox="0 0 600 90"
+              viewBox="0 0 600 84"
               preserveAspectRatio="none"
-              className="animate-flap-unfold pointer-events-none absolute top-0 left-0 h-20 w-full"
+              className="animate-flap-unfold pointer-events-none absolute top-0 left-0 h-16 w-full"
             >
               <polygon
-                points="0,0 600,0 300,88"
+                points="0,0 600,0 300,82"
                 fill="#1D5340"
                 stroke="#DFA938"
                 strokeWidth="1.6"
@@ -103,48 +109,63 @@ export function RevealEnvelope({
             </svg>
           </div>
 
-          {/* Rising Cozy Rounded Revealed Letter Card */}
           <article className="animate-letter-emerge relative z-10 rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 shadow-2xl">
-            <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 text-center sm:px-12 sm:py-12">
+            <div className="relative overflow-hidden rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-8 text-center sm:px-12 sm:py-10">
               <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
               <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
               <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
               <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
 
-              <div className="animate-editorial-scale inline-flex items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-5 py-1.5 text-xs font-bold tracking-wider text-cream-50 uppercase shadow-sm">
-                <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
-                <span>Secreto Revelado</span>
-                <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
-              </div>
-
-              <p className="animate-editorial-up delay-75 mt-4 text-xs font-semibold tracking-[0.2em] text-ink-600 uppercase">
-                Sobre {stepNumber} de {totalSteps}
-              </p>
-
-              <div className="mt-6">
-                <p className="animate-editorial-up delay-150 font-editorial text-xl italic text-ink-600 sm:text-2xl">
-                  Quien preparó el regalo fue
-                </p>
-                <h2 className="animate-curtain-reveal delay-225 mt-2 pb-1 font-display text-4xl leading-[1.15] font-bold tracking-tight text-pine-900 sm:text-6xl">
-                  {giverName}
-                </h2>
-              </div>
-
-              <div className="my-6 flex items-center justify-center gap-4">
-                <span className="animate-rule-draw delay-300 h-0.5 w-16 rounded-full bg-gold-500 sm:w-24" />
-                <div className="animate-editorial-scale delay-300">
-                  <HollySprig className="h-8 w-20" />
+              {/* Top Festive Ribbon Header */}
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <div className="animate-editorial-scale inline-flex items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-5 py-1.5 text-xs font-bold tracking-wider text-cream-50 uppercase shadow-sm">
+                  <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
+                  <span>Secreto Revelado</span>
+                  <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
                 </div>
-                <span className="animate-rule-draw delay-300 h-0.5 w-16 rounded-full bg-gold-500 sm:w-24" />
+                <span className="rounded-full bg-gold-100 px-3.5 py-1.5 text-xs font-bold tracking-wider text-gold-600 uppercase">
+                  Sobre {stepNumber} de {totalSteps}
+                </span>
               </div>
 
-              <div className="animate-editorial-scale delay-400 inline-block rounded-2xl border border-gold-500/80 bg-gold-100 px-8 py-4">
-                <p className="text-[11px] font-bold tracking-[0.2em] text-gold-600 uppercase">
-                  Le regaló a
-                </p>
-                <p className="mt-1 font-display text-2xl font-bold text-crimson-600 sm:text-3xl">
-                  {receiverName}
-                </p>
+              {/* Wide Showcase Row */}
+              <div className="mt-7 grid grid-cols-1 items-center gap-6 md:grid-cols-12">
+                <div className="hidden justify-center md:col-span-2 md:flex">
+                  <ChristmasWreath className="h-20 w-20" />
+                </div>
+
+                <div className="md:col-span-8">
+                  <p className="animate-editorial-up delay-75 font-script text-3xl text-crimson-600 sm:text-4xl">
+                    ¡Sorpresa de Navidad!
+                  </p>
+                  <p className="animate-editorial-up delay-150 mt-1 text-sm font-semibold tracking-wider text-ink-600 uppercase">
+                    Quien preparó el regalo fue
+                  </p>
+                  <h2 className="animate-curtain-reveal delay-225 mt-2 pb-1 font-display text-5xl leading-[1.15] font-extrabold tracking-tight text-pine-900 sm:text-6xl">
+                    {giverName}
+                  </h2>
+
+                  <div className="my-5 flex items-center justify-center gap-4">
+                    <span className="animate-rule-draw delay-300 h-0.5 w-16 rounded-full bg-gold-500 sm:w-24" />
+                    <div className="animate-editorial-scale delay-300">
+                      <HollySprig className="h-8 w-20" />
+                    </div>
+                    <span className="animate-rule-draw delay-300 h-0.5 w-16 rounded-full bg-gold-500 sm:w-24" />
+                  </div>
+
+                  <div className="animate-editorial-scale delay-400 inline-flex flex-wrap items-center justify-center gap-3 rounded-full border-2 border-gold-500 bg-gold-100 px-8 py-3">
+                    <span className="text-xs font-bold tracking-wider text-gold-600 uppercase">
+                      Le regaló a
+                    </span>
+                    <span className="font-display text-2xl font-extrabold text-crimson-600 sm:text-3xl">
+                      {receiverName}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="hidden justify-center md:col-span-2 md:flex">
+                  <GiftBoxIllustration className="h-20 w-20" />
+                </div>
               </div>
             </div>
           </article>
@@ -153,6 +174,9 @@ export function RevealEnvelope({
     );
   }
 
+  /* ================================
+     PHASE 1 & 2: MYSTERY & COUNTDOWN
+     ================================ */
   const clampedRatio =
     isCountdown && countdownSecondsLeft !== null
       ? Math.max(0, Math.min(1, countdownSecondsLeft / COUNTDOWN_TOTAL_SECONDS))
@@ -166,150 +190,88 @@ export function RevealEnvelope({
   return (
     <div
       key={`sealed-${stepNumber}`}
-      className="perspective-stage relative mx-auto w-full max-w-2xl"
+      className="perspective-stage relative mx-auto w-full max-w-4xl"
       onMouseMove={handlePointerMove}
       onMouseLeave={handlePointerLeave}
     >
       <div style={tiltStyle}>
         <article
           className={`relative rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 shadow-2xl ${
-            isCountdown ? "animate-envelope-suspense" : "animate-envelope-float"
+            isCountdown ? "animate-envelope-suspense" : ""
           }`}
         >
-          <div className="relative overflow-hidden rounded-[1.5rem] border border-gold-500/80 bg-cream-100 px-5 py-8 text-center sm:px-11 sm:py-10">
-            {/* Geometric flat envelope flap lines (SVG, no gradients) */}
-            <svg
-              viewBox="0 0 600 180"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 h-28 w-full sm:h-36"
-            >
-              <path
-                d="M0,0 H600 L318,144 Q300,154 282,144 Z"
-                fill="#FFFDF8"
-                stroke="#DFA938"
-                strokeWidth="1.6"
-              />
-            </svg>
+          <div className="relative overflow-hidden rounded-[1.5rem] border border-gold-500/80 bg-cream-50">
+            {/* Clean Festive Top Ribbon Band (NEVER overlaps text!) */}
+            <div className="relative flex flex-wrap items-center justify-between gap-3 border-b-2 border-gold-500 bg-pine-950 px-6 py-3.5 text-cream-50 sm:px-9">
+              <div className="flex items-center gap-2.5">
+                <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
+                <span className="text-xs font-bold tracking-[0.2em] text-gold-300 uppercase">
+                  Sobre {stepNumber} de {totalSteps}
+                </span>
+              </div>
 
-            <PineCornerOrnament className="pointer-events-none absolute bottom-2.5 left-2.5 h-10 w-10 -scale-y-100 opacity-85" />
-            <PineCornerOrnament className="pointer-events-none absolute bottom-2.5 right-2.5 h-10 w-10 -scale-x-100 -scale-y-100 opacity-85" />
+              <div className="hidden items-center gap-2 sm:flex">
+                <HollySprig className="h-6 w-16" />
+              </div>
 
-            <div className="relative z-10">
-              <span className="animate-editorial-up inline-block rounded-full bg-gold-100 px-4 py-1 text-xs font-bold tracking-[0.18em] text-gold-600 uppercase">
-                Sobre {stepNumber} de {totalSteps}
+              <span className="rounded-full border border-gold-500/60 bg-crimson-600 px-3.5 py-1 text-[11px] font-bold tracking-wider text-cream-50 uppercase">
+                {isCountdown ? "Abriendo sobre..." : "Sobre sellado"}
               </span>
+            </div>
 
-              <p className="animate-editorial-up delay-75 mt-3 font-editorial text-2xl italic text-ink-600 sm:text-3xl">
-                ¿Quién le regaló a...
-              </p>
+            {/* Body */}
+            <div className="relative px-6 py-7 sm:px-10 sm:py-9">
+              <PineCornerOrnament className="pointer-events-none absolute bottom-2.5 left-2.5 h-10 w-10 -scale-y-100 opacity-85" />
+              <PineCornerOrnament className="pointer-events-none absolute bottom-2.5 right-2.5 h-10 w-10 -scale-x-100 -scale-y-100 opacity-85" />
 
-              <h2 className="animate-curtain-reveal delay-150 mt-1.5 pb-1 font-display text-4xl leading-[1.15] font-bold tracking-tight text-pine-900 sm:text-6xl">
-                {receiverName}?
-              </h2>
+              {/* Center Question Header */}
+              <div className="text-center">
+                <p className="animate-editorial-up font-script text-3xl text-crimson-600 sm:text-4xl">
+                  ¿Quién le regaló a...
+                </p>
+                <h2 className="animate-curtain-reveal delay-75 mt-1 pb-1 font-display text-5xl leading-[1.12] font-extrabold tracking-tight text-pine-900 sm:text-6xl">
+                  {receiverName}?
+                </h2>
+              </div>
 
-              {/* Synchronized Christmas Dare Ticket ("Prenda Navideña") */}
-              {dare && !isCountdown && (
-                <div
-                  key={dare.text}
-                  className="animate-dare-flip mx-auto mt-5 max-w-lg rounded-3xl border-2 border-gold-500 bg-pine-900 p-2 text-left text-cream-50 shadow-lg"
-                >
-                  <div className="rounded-2xl border border-gold-500/60 px-4 py-4 sm:px-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-300/80 bg-crimson-600 px-3 py-1 text-[11px] font-bold tracking-wider text-cream-50 uppercase">
-                        <ChristmasStar className="h-3 w-3 text-gold-300" />
-                        <span>
-                          Prenda · {DARE_CATEGORY_LABELS[dare.category]}
-                        </span>
-                      </span>
-
-                      {isOrganizer && onRerollDare && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={onRerollDare}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/70 bg-pine-950 px-3 py-1 text-[11px] font-semibold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-800 disabled:opacity-50"
-                        >
-                          <UiIcon name="shuffle" className="h-3 w-3" />
-                          <span>Cambiar prenda</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex items-start gap-3">
-                      <HolidayBells className="mt-0.5 hidden h-10 w-10 shrink-0 sm:block" />
-                      <div>
-                        <p className="text-[11px] font-semibold tracking-wider text-gold-300 uppercase">
-                          Para abrir el sobre, {receiverName} debe cumplir:
-                        </p>
-                        <p className="mt-1 font-editorial text-xl leading-snug text-cream-50 sm:text-2xl">
-                          “{dare.text}”
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Center Wax Seal (clickable directly by organizer to reveal!) */}
-              <div className="mt-6 flex flex-col items-center justify-center">
-                <div className="relative flex h-32 w-32 items-center justify-center sm:h-34 sm:w-34">
-                  {isCountdown && (
+              {/* COUNTDOWN FOCUSED STAGE */}
+              {isCountdown ? (
+                <div className="mt-7 flex flex-col items-center justify-center py-4">
+                  <div className="relative flex h-36 w-36 items-center justify-center">
                     <svg
-                      viewBox="0 0 132 132"
+                      viewBox="0 0 140 140"
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
                     >
                       <circle
-                        cx="66"
-                        cy="66"
+                        cx="70"
+                        cy="70"
                         r={RING_RADIUS}
                         fill="none"
-                        stroke="#DCCDB4"
-                        strokeWidth="4"
+                        stroke="#E4D7BE"
+                        strokeWidth="5"
                       />
                       <circle
-                        cx="66"
-                        cy="66"
+                        cx="70"
+                        cy="70"
                         r={RING_RADIUS}
                         fill="none"
                         stroke="#C4253B"
-                        strokeWidth="4.5"
+                        strokeWidth="5.5"
                         strokeDasharray={RING_CIRCUMFERENCE}
                         strokeDashoffset={strokeDashoffset}
                         strokeLinecap="round"
                       />
                     </svg>
-                  )}
-
-                  {isOrganizer && !isCountdown && onRevealClick ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={onRevealClick}
-                      title="Toca el sello de lacre para revelar"
-                      aria-label="Romper sello de lacre y revelar"
-                      className="group cursor-pointer rounded-full bg-transparent p-0 transition-transform duration-200 hover:scale-108 active:scale-95 disabled:opacity-50"
-                    >
+                    <div className="animate-seal-heartbeat">
                       <WaxSealStamp
-                        className="h-24 w-24 sm:h-26 sm:w-26"
-                        label="ABRIR"
-                      />
-                    </button>
-                  ) : (
-                    <div className={isCountdown ? "animate-seal-heartbeat" : ""}>
-                      <WaxSealStamp
-                        className="h-24 w-24 sm:h-26 sm:w-26"
-                        label={
-                          wholeSeconds !== null ? `${wholeSeconds}` : "SECRETO"
-                        }
+                        className="h-26 w-26"
+                        label={wholeSeconds !== null ? `${wholeSeconds}` : "..."}
                       />
                     </div>
-                  )}
-                </div>
+                  </div>
 
-                {isCountdown ? (
-                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-5 py-2 text-xs font-bold tracking-wider text-cream-50 uppercase">
+                  <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-6 py-2.5 text-xs font-bold tracking-wider text-cream-50 uppercase">
                     <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
                     <span>
                       Rompiendo sello sincronizado
@@ -317,14 +279,107 @@ export function RevealEnvelope({
                     </span>
                     <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
                   </div>
-                ) : (
-                  <p className="animate-editorial-up delay-225 mt-3 text-xs font-semibold tracking-wider text-ink-600 uppercase">
-                    {isOrganizer
-                      ? "Cuando cumpla la prenda, toca el sello de lacre para revelar"
-                      : "Esperando a que se cumpla la prenda y se rompa el sello"}
-                  </p>
-                )}
-              </div>
+                </div>
+              ) : (
+                /* BALANCED WIDESCREEN TWO-COLUMN MYSTERY STAGE */
+                <div
+                  className={`mt-7 grid grid-cols-1 items-center gap-6 ${
+                    dare ? "md:grid-cols-12" : ""
+                  }`}
+                >
+                  {/* Left: Festive Dare Ticket */}
+                  {dare && (
+                    <div
+                      key={dare.text}
+                      className="animate-dare-flip md:col-span-7"
+                    >
+                      <div className="rounded-3xl border-2 border-gold-500 bg-pine-900 p-2.5 text-left text-cream-50 shadow-lg">
+                        <div className="rounded-2xl border border-dashed border-gold-500/75 px-5 py-5 sm:px-6">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-crimson-600 px-3.5 py-1 text-[11px] font-bold tracking-wider text-cream-50 uppercase">
+                              <ChristmasStar className="h-3 w-3 text-gold-300" />
+                              <span>
+                                Prenda · {DARE_CATEGORY_LABELS[dare.category]}
+                              </span>
+                            </span>
+
+                            {isOrganizer && onRerollDare && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={onRerollDare}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/70 bg-pine-950 px-3 py-1 text-[11px] font-bold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-800 disabled:opacity-50"
+                              >
+                                <UiIcon name="shuffle" className="h-3 w-3" />
+                                <span>Cambiar prenda</span>
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="mt-4 flex items-start gap-3.5">
+                            <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-gold-500/50 bg-pine-950 sm:flex">
+                              <HolidayBells className="h-10 w-10" />
+                            </div>
+                            <div>
+                              <p className="text-[11px] font-bold tracking-wider text-gold-300 uppercase">
+                                Para abrir el sobre, {receiverName} debe cumplir:
+                              </p>
+                              <p className="mt-1.5 font-display text-xl leading-snug font-semibold text-cream-50 sm:text-2xl">
+                                “{dare.text}”
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Right (or Center if no dare): Interactive Wax Seal Medallion */}
+                  <div
+                    className={`flex flex-col items-center justify-center rounded-3xl border border-cream-300 bg-cream-100 px-5 py-6 text-center ${
+                      dare ? "md:col-span-5" : "mx-auto w-full max-w-md"
+                    }`}
+                  >
+                    <div className="relative flex items-center justify-center">
+                      <CandyCaneBow className="pointer-events-none absolute -top-2 -left-10 h-10 w-10 opacity-85" />
+                      <CandyCaneBow className="pointer-events-none absolute -top-2 -right-10 h-10 w-10 -scale-x-100 opacity-85" />
+
+                      {isOrganizer && onRevealClick ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={onRevealClick}
+                          title="Toca el sello de lacre para revelar"
+                          aria-label="Romper sello de lacre y revelar"
+                          className="group cursor-pointer rounded-full bg-transparent p-1 transition-transform duration-200 hover:scale-108 active:scale-95 disabled:opacity-50"
+                        >
+                          <WaxSealStamp
+                            className="h-28 w-28"
+                            label="ABRIR"
+                          />
+                        </button>
+                      ) : (
+                        <div className="animate-envelope-float">
+                          <WaxSealStamp
+                            className="h-28 w-28"
+                            label="SECRETO"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="mt-3 text-xs leading-relaxed font-semibold text-ink-600">
+                      {isOrganizer
+                        ? dare
+                          ? "Cuando cumpla la prenda, toca el sello rojo para revelar"
+                          : "Toca el sello rojo para destapar el secreto"
+                        : dare
+                          ? "Cuando cumpla la prenda, el sobre se abrirá en vivo aquí"
+                          : "Hagan sus apuestas antes de romper el sello"}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </article>
