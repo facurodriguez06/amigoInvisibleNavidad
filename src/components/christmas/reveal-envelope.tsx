@@ -6,6 +6,14 @@ import {
   type DareCategory,
 } from "@/lib/domain/dares";
 import {
+  extractDareDurationSeconds,
+  findKaraokeSongByDareText,
+} from "@/lib/domain/karaoke";
+import {
+  KaraokeDarePlayer,
+  TimedDareStopwatch,
+} from "./karaoke-player";
+import {
   ChristmasStar,
   ChristmasTreeCrest,
   GiftBoxIllustration,
@@ -296,12 +304,150 @@ export function RevealEnvelope({
   }
 
   /* ==============================================================
-     PHASE 1 & 2: AUTHENTIC SEALED CHRISTMAS ENVELOPE (MYSTERY / COUNTDOWN)
+     PHASE 1A: PROTAGONIST TURN + DARE / KARAOKE STAGE (MYSTERY WITH DARE)
+     Crystal-clear narrative before opening the envelope:
+     "Es el turno de saber quién es el amigo invisible de [Nombre],
+      para esto debe cumplir el siguiente reto"
+     + Interactive 30s Karaoke player (with synchronized lyrics) or stopwatch
+     + Host-only "Reto cumplido — Revelar sobre" button
+     ============================================================== */
+  if (phase === "MYSTERY" && dare) {
+    const karaokeSong = findKaraokeSongByDareText(dare.text);
+    const timedSeconds = karaokeSong
+      ? null
+      : extractDareDurationSeconds(dare.text);
+
+    return (
+      <div
+        key={`dare-stage-${stepNumber}`}
+        className="animate-editorial-scale relative mx-auto w-full max-w-3xl"
+      >
+        <article className="overflow-hidden rounded-3xl border-2 border-gold-500 bg-cream-50 text-ink-900 shadow-2xl">
+          <AirmailStripeBar />
+
+          <div className="px-5 pt-5 pb-6 sm:px-9 sm:pt-6 sm:pb-8">
+            {/* Top Row: Turn Badge + North Pole Stamp */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/80 bg-cream-100 px-3.5 py-1.5">
+                <span className="h-2 w-2 rounded-full bg-crimson-600" />
+                <span className="text-[11px] font-extrabold tracking-wider text-pine-900 uppercase">
+                  Sobre {stepNumber} de {totalSteps}
+                </span>
+              </div>
+
+              <NorthPolePostageStamp
+                stepNumber={stepNumber}
+                totalSteps={totalSteps}
+              />
+            </div>
+
+            {/* Clear Turn Headline */}
+            <div className="mt-3 text-center">
+              <p className="text-sm font-bold tracking-wide text-crimson-600 sm:text-base">
+                Es el turno de saber quién es el amigo invisible de
+              </p>
+              <h2 className="animate-curtain-reveal mt-1 pb-1 font-display text-4xl leading-[1.1] font-extrabold tracking-tight text-pine-900 sm:text-5xl">
+                {receiverName}
+              </h2>
+              <p className="mt-1.5 text-sm font-medium text-ink-600 sm:text-base">
+                Para abrir el sobre,{" "}
+                <strong className="font-bold text-pine-900">
+                  {receiverName}
+                </strong>{" "}
+                debe cumplir el siguiente reto:
+              </p>
+            </div>
+
+            {/* Protagonist Challenge / Karaoke Box */}
+            <div
+              key={dare.text}
+              className="animate-dare-flip mt-5 rounded-2xl border-2 border-gold-500 bg-pine-950 p-2 text-cream-50 shadow-xl"
+            >
+              <div className="rounded-xl border border-dashed border-gold-500/70 px-4 py-5 sm:px-6 sm:py-6">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-500/50 bg-pine-900">
+                      <HolidayBells className="h-6 w-6" />
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-crimson-600 px-3 py-1 text-[11px] font-extrabold tracking-wider text-cream-50 uppercase">
+                      <ChristmasStar className="h-3 w-3 text-gold-300" />
+                      <span>Reto · {DARE_CATEGORY_LABELS[dare.category]}</span>
+                    </span>
+                  </div>
+
+                  {isOrganizer && onRerollDare && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={onRerollDare}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/80 bg-pine-900 px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-800 disabled:opacity-50"
+                    >
+                      <UiIcon name="shuffle" className="h-3.5 w-3.5" />
+                      <span>Cambiar reto</span>
+                    </button>
+                  )}
+                </div>
+
+                <p className="mt-4 font-display text-xl leading-snug font-bold text-cream-50 sm:text-2xl">
+                  “{dare.text}”
+                </p>
+
+                {karaokeSong && (
+                  <KaraokeDarePlayer key={karaokeSong.id} song={karaokeSong} />
+                )}
+
+                {timedSeconds !== null && (
+                  <TimedDareStopwatch
+                    key={dare.text}
+                    seconds={timedSeconds}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Host Confirmation Button OR Public Wait Pill */}
+            <div className="mt-6 flex flex-col items-center justify-center gap-2.5 text-center">
+              {isOrganizer && onRevealClick ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={onRevealClick}
+                    className="btn-letterpress inline-flex cursor-pointer items-center gap-2.5 rounded-full border-2 border-crimson-700 bg-crimson-600 px-8 py-4 text-sm font-extrabold tracking-wider text-cream-50 uppercase shadow-lg transition-transform hover:bg-crimson-500 active:scale-95 disabled:opacity-50"
+                  >
+                    <UiIcon name="check" className="h-4 w-4 text-gold-300" />
+                    <span>Reto cumplido · Revelar sobre</span>
+                  </button>
+                  <p className="text-xs font-medium text-ink-600">
+                    Cuando {receiverName} complete el reto, toca el botón para
+                    abrir el sobre en todas las pantallas.
+                  </p>
+                </>
+              ) : (
+                <div className="inline-flex items-center gap-2 rounded-full border border-pine-800/20 bg-pine-100 px-5 py-2.5 text-xs font-bold text-pine-900 sm:text-sm">
+                  <ChristmasStar className="h-3.5 w-3.5 text-crimson-600 animate-star-twinkle" />
+                  <span>
+                    Cuando {receiverName} cumpla el reto, el anfitrión revelará
+                    el sobre en vivo
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <AirmailStripeBar />
+        </article>
+      </div>
+    );
+  }
+
+  /* ==============================================================
+     PHASE 1B & 2: AUTHENTIC SEALED CHRISTMAS ENVELOPE (NO-DARE MYSTERY / COUNTDOWN)
      Real tactile envelope silhouette:
      - Par-Avion holiday airmail top & bottom stripes
      - Overlapping folded top V-flap locked by the Crimson Wax Seal
      - North Pole Postage Stamp & Postmark
-     - Recipient Calligraphy Address + Attached Prenda Gift Tag
+     - Recipient Calligraphy Address
      ============================================================== */
   const clampedRatio =
     isCountdown && countdownSecondsLeft !== null
@@ -451,9 +597,7 @@ export function RevealEnvelope({
               {!isCountdown && (
                 <p className="mt-1 text-[11px] font-bold tracking-wider text-ink-600 uppercase">
                   {isOrganizer
-                    ? dare
-                      ? "Una vez cumplida la prenda, toca el sello rojo para abrir"
-                      : "Toca el sello rojo para abrir el sobre"
+                    ? "Toca el sello rojo para abrir el sobre"
                     : "Mira la pantalla · El sobre se abrirá aquí en vivo"}
                 </p>
               )}
@@ -463,58 +607,6 @@ export function RevealEnvelope({
           {/* Bottom Holiday Airmail Trim */}
           <AirmailStripeBar />
         </article>
-
-        {/* Attached Festive Gift-Tag Dare Ticket (Cleanly Suspended Below the Envelope!) */}
-        {dare && !isCountdown && (
-          <div
-            key={dare.text}
-            className="animate-dare-flip relative mx-auto mt-4 max-w-2xl"
-          >
-            {/* Little Gold Ribbon Connector Tying the Tag to the Envelope */}
-            <div
-              aria-hidden="true"
-              className="mx-auto -mt-4 mb-0 flex justify-center"
-            >
-              <span className="h-4 w-0.5 bg-gold-500" />
-            </div>
-
-            <div className="rounded-2xl border-2 border-gold-500 bg-pine-950 p-2 text-cream-50 shadow-xl">
-              <div className="flex flex-col gap-3 rounded-xl border border-dashed border-gold-500/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gold-500/50 bg-pine-900 sm:flex">
-                    <HolidayBells className="h-9 w-9" />
-                  </div>
-                  <div className="min-w-0 text-left">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-crimson-600 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-cream-50 uppercase">
-                        <ChristmasStar className="h-2.5 w-2.5 text-gold-300" />
-                        <span>Prenda · {DARE_CATEGORY_LABELS[dare.category]}</span>
-                      </span>
-                      <span className="text-[11px] font-bold tracking-wide text-gold-300">
-                        Turno de {receiverName}:
-                      </span>
-                    </div>
-                    <p className="mt-1 font-display text-base leading-snug font-semibold text-cream-50 sm:text-lg">
-                      “{dare.text}”
-                    </p>
-                  </div>
-                </div>
-
-                {isOrganizer && onRerollDare && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={onRerollDare}
-                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-gold-500/80 bg-pine-900 px-3.5 py-2 text-[11px] font-bold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-800 disabled:opacity-50"
-                  >
-                    <UiIcon name="shuffle" className="h-3.5 w-3.5" />
-                    <span>Cambiar</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

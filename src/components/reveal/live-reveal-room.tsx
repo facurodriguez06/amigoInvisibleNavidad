@@ -7,6 +7,7 @@ import {
   FairyGarland,
   SnowfallCanvas,
 } from "@/components/christmas/atmosphere";
+import { ChristmasCountdown } from "@/components/christmas/christmas-countdown";
 import { InteractiveBauble } from "@/components/christmas/interactive-bauble";
 import {
   InteractiveGiftBox,
@@ -631,11 +632,13 @@ export function LiveRevealRoom({ code }: { code: string }) {
                   {event.daresEnabled && (
                     <p className="animate-editorial-up delay-225 mt-3 inline-flex items-center gap-2 rounded-full border border-gold-500 bg-gold-100 px-4 py-1 text-xs font-bold tracking-wider text-pine-900 uppercase">
                       <ChristmasStar className="h-3 w-3 text-crimson-600" />
-                      <span>Modo prendas navideñas activado</span>
+                      <span>Modo retos y karaoke navideño activado</span>
                     </p>
                   )}
 
-                  <div className="my-6 flex items-center justify-center gap-3">
+                  <ChristmasCountdown eventDate={event.eventDate} />
+
+                  <div className="my-5 flex items-center justify-center gap-3">
                     <span className="animate-rule-draw delay-225 h-0.5 w-14 rounded-full bg-gold-500" />
                     <HollySprig className="h-8 w-20" />
                     <span className="animate-rule-draw delay-225 h-0.5 w-14 rounded-full bg-gold-500" />
@@ -716,12 +719,18 @@ export function LiveRevealRoom({ code }: { code: string }) {
                       </p>
                     </div>
                   ) : (
-                    <div className="mt-8 inline-flex items-center gap-2.5 rounded-full border border-pine-800/20 bg-pine-100 px-5 py-3 text-sm font-semibold text-pine-900">
-                      <ChristmasStar className="h-4 w-4 text-crimson-600 animate-star-twinkle" />
-                      <span>
-                        Conectado · Esperando a que el organizador abra el
-                        primer sobre
-                      </span>
+                    <div className="mt-8 rounded-2xl border border-pine-800/20 bg-pine-100 px-5 py-3.5 text-center text-sm font-semibold text-pine-900">
+                      <div className="inline-flex items-center gap-2">
+                        <ChristmasStar className="h-4 w-4 text-crimson-600 animate-star-twinkle" />
+                        <span>
+                          Sala pública en espera · El anfitrión iniciará la
+                          revelación
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-normal text-ink-600">
+                        Mantén esta página abierta: cuando comience, cada reto y
+                        cada sobre aparecerán aquí en vivo.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -909,7 +918,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     className="btn-letterpress inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/80 bg-pine-900 px-5 py-3 text-xs font-bold tracking-wider text-gold-300 uppercase hover:bg-pine-800 disabled:opacity-50"
                   >
                     <UiIcon name="shuffle" className="h-3.5 w-3.5" />
-                    <span>Otra prenda</span>
+                    <span>Cambiar reto</span>
                   </button>
                 )}
 
@@ -921,7 +930,11 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-crimson-600 px-7 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-50"
                   >
                     <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
-                    <span>Romper sello y revelar</span>
+                    <span>
+                      {event.daresEnabled
+                        ? "Reto cumplido · Revelar"
+                        : "Romper sello y revelar"}
+                    </span>
                   </button>
                 )}
 

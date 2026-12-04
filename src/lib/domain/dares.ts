@@ -1,6 +1,8 @@
 import { randomInt } from "node:crypto";
+import { KARAOKE_SONGS } from "./karaoke";
 
 export type DareCategory =
+  | "KARAOKE"
   | "BAILE"
   | "ANECDOTA"
   | "BRINDIS"
@@ -14,15 +16,22 @@ export interface DareItem {
 }
 
 export const DARE_CATEGORY_LABELS: Record<DareCategory, string> = {
+  KARAOKE: "Karaoke 30s",
   BAILE: "Baile",
   ANECDOTA: "Anécdota",
   BRINDIS: "Brindis",
   IMITACION: "Imitación",
   DESAFIO: "Desafío",
-  PERSONALIZADA: "Prenda especial",
+  PERSONALIZADA: "Reto especial",
 };
 
+const KARAOKE_DARES: readonly DareItem[] = KARAOKE_SONGS.map((song) => ({
+  category: "KARAOKE" as const,
+  text: song.dareText,
+}));
+
 export const BUILTIN_CHRISTMAS_DARES: readonly DareItem[] = [
+  ...KARAOKE_DARES,
   {
     category: "BAILE",
     text: "Baila durante 10 segundos una coreografía navideña inventada frente a todos.",
@@ -137,7 +146,29 @@ export function pickDaresForAssignments(
     return arr;
   };
 
-  const ordered = [...shuffle(customItems), ...shuffle(builtInItems)];
+  const orderedCustom = shuffle(customItems);
+  const karaokeItems = shuffle(
+    builtInItems.filter((d) => d.category === "KARAOKE")
+  );
+  const otherBuiltIns = shuffle(
+    builtInItems.filter((d) => d.category !== "KARAOKE")
+  );
+
+  // Interleave karaoke challenges naturally so groups reliably get interactive karaoke rounds
+  const mixedBuiltIns: DareItem[] = [];
+  let kIdx = 0;
+  let oIdx = 0;
+  while (kIdx < karaokeItems.length || oIdx < otherBuiltIns.length) {
+    if (kIdx < karaokeItems.length && mixedBuiltIns.length % 3 === 0) {
+      mixedBuiltIns.push(karaokeItems[kIdx++]);
+    } else if (oIdx < otherBuiltIns.length) {
+      mixedBuiltIns.push(otherBuiltIns[oIdx++]);
+    } else if (kIdx < karaokeItems.length) {
+      mixedBuiltIns.push(karaokeItems[kIdx++]);
+    }
+  }
+
+  const ordered = [...orderedCustom, ...mixedBuiltIns];
   const result: DareItem[] = [];
   for (let i = 0; i < count; i++) {
     result.push(ordered[i % ordered.length]);
