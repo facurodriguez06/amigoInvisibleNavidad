@@ -383,7 +383,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
       <PineBoughCorner className="pointer-events-none fixed top-14 left-0 z-0 hidden h-32 w-48 lg:block" />
       <PineBoughCorner className="pointer-events-none fixed top-14 right-0 z-0 hidden h-32 w-48 -scale-x-100 lg:block" />
 
-      <div className="fixed top-16 left-6 z-10 hidden gap-2.5 2xl:flex">
+      <div className="fixed top-16 left-5 z-10 hidden gap-2 xl:flex">
         <InteractiveBauble
           variant="crimson"
           className="h-32 w-12"
@@ -403,7 +403,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
           idleClass="animate-bauble-slow"
         />
       </div>
-      <div className="fixed top-16 right-6 z-10 hidden gap-2.5 2xl:flex">
+      <div className="fixed top-16 right-5 z-10 hidden gap-2 xl:flex">
         <InteractiveBauble
           variant="snowflake"
           className="h-26 w-11"
