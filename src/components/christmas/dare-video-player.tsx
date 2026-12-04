@@ -19,7 +19,12 @@ export function DareVideoPlayer({
   const embedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?start=${challenge.startSec}&rel=0&modestbranding=1`;
   const watchUrl = `https://www.youtube.com/watch?v=${challenge.youtubeId}&t=${challenge.startSec}s`;
 
-  const isKaraoke = challenge.kind === "KARAOKE_VIDEO";
+  const kindBadgeLabel =
+    challenge.kind === "KARAOKE_VIDEO"
+      ? "Karaoke con letra"
+      : challenge.kind === "RAP_BEAT"
+        ? "Base de Freestyle · Beat"
+        : "Video de referencia";
 
   return (
     <div className="mt-4 rounded-2xl border-2 border-gold-500/80 bg-pine-900 p-3.5 text-left text-cream-50 shadow-inner sm:p-4">
@@ -29,9 +34,7 @@ export function DareVideoPlayer({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-crimson-600 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-cream-50 uppercase">
               <ChristmasStar className="h-2.5 w-2.5 text-gold-300" />
-              <span>
-                {isKaraoke ? "Karaoke con letra" : "Video de referencia"}
-              </span>
+              <span>{kindBadgeLabel}</span>
             </span>
             <span className="text-[11px] font-bold tracking-wider text-gold-300 uppercase">
               {challenge.durationSec} segundos

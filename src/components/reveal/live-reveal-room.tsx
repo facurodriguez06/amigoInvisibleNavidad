@@ -20,6 +20,7 @@ import {
   ChristmasStar,
   ChristmasTreeCrest,
   ChristmasWreath,
+  GiftBoxIllustration,
   HollySprig,
   PineBoughCorner,
   PineCornerOrnament,
@@ -790,7 +791,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
             {/* SUMMARY STATE */}
             {event.status !== "DRAFT" && displayPhase === "SUMMARY" && (
               <div className="animate-editorial-scale mx-auto max-w-4xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-ink-900 shadow-2xl">
-                <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 sm:px-10">
+                <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 sm:px-10 sm:py-11">
                   <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
                   <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
                   <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
@@ -798,37 +799,63 @@ export function LiveRevealRoom({ code }: { code: string }) {
 
                   <div className="text-center">
                     <ChristmasWreath className="mx-auto h-16 w-16" />
-                    <p className="mt-3 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
-                      Resumen Completo de Navidad
+                    <p className="font-script mt-2 text-3xl text-crimson-600 sm:text-4xl">
+                      ¡Feliz Navidad!
                     </p>
-                    <h2 className="mt-2 font-display text-3xl font-bold text-pine-900 sm:text-4xl">
+                    <h2 className="mt-1 font-display text-3xl font-extrabold text-pine-900 sm:text-4xl">
                       Todos los secretos revelados
                     </h2>
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-gold-500 bg-gold-100 px-4 py-1 text-[11px] font-extrabold tracking-[0.16em] text-pine-900 uppercase">
+                      <ChristmasStar className="h-3 w-3 text-crimson-600" />
+                      <span>
+                        {event.title} · {revealedPairs.length} regalos
+                      </span>
+                      <ChristmasStar className="h-3 w-3 text-crimson-600" />
+                    </div>
                   </div>
 
-                  <div className="mt-8 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div className="my-6 flex items-center justify-center gap-3">
+                    <span className="h-0.5 w-14 rounded-full bg-gold-500" />
+                    <HollySprig className="h-7 w-18" />
+                    <span className="h-0.5 w-14 rounded-full bg-gold-500" />
+                  </div>
+
+                  {/* Balanced centered flex grid so odd participant counts never leave a blank hole */}
+                  <div className="flex flex-wrap justify-center gap-4">
                     {revealedPairs.map((pair, idx) => (
                       <div
                         key={pair.revealOrder}
                         style={{ animationDelay: `${idx * 75}ms` }}
-                        className="animate-editorial-up flex items-center justify-between gap-3 rounded-2xl border border-cream-300 bg-cream-100 px-5 py-4 transition-colors hover:border-gold-500 hover:bg-gold-100/50"
+                        className="animate-editorial-up flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-gold-500/70 bg-cream-100 px-5 py-4 shadow-xs transition-colors hover:border-gold-500 hover:bg-gold-100/60 sm:w-[calc(50%-0.5rem)]"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold-500 bg-cream-50 font-display text-xs font-bold text-pine-900">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold-500 bg-pine-900 font-display text-xs font-extrabold text-gold-300">
                             {idx + 1}
                           </span>
-                          <span className="truncate font-display text-lg font-bold text-pine-900">
+                          <span className="truncate font-display text-lg font-extrabold text-pine-900 sm:text-xl">
                             {pair.giverName}
                           </span>
                         </div>
-                        <span className="shrink-0 rounded-full bg-cream-50 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-gold-600 uppercase">
-                          regaló a
+
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gold-500/70 bg-cream-50 px-3 py-1 text-[10px] font-extrabold tracking-wider text-gold-600 uppercase">
+                          <GiftBoxIllustration className="h-4 w-4" />
+                          <span>regaló a</span>
                         </span>
-                        <span className="truncate text-right font-display text-lg font-bold text-crimson-600">
+
+                        <span className="truncate text-right font-display text-lg font-extrabold text-crimson-600 sm:text-xl">
                           {pair.receiverName}
                         </span>
                       </div>
                     ))}
+                  </div>
+
+                  <div className="mt-7 text-center">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-gold-500 bg-pine-950 px-5 py-2 text-xs font-bold tracking-wider text-gold-300 uppercase">
+                      <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
+                      <span>
+                        Todos los sobres abiertos · ¡A disfrutar los regalos!
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>

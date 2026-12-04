@@ -1,10 +1,10 @@
 import { randomInt } from "node:crypto";
 import { VIDEO_DARE_CHALLENGES } from "./dare-media";
-import { KARAOKE_SONGS } from "./karaoke";
 
 export type DareCategory =
   | "KARAOKE"
   | "BAILE"
+  | "RAP"
   | "ANECDOTA"
   | "BRINDIS"
   | "IMITACION"
@@ -19,10 +19,11 @@ export interface DareItem {
 export const DARE_CATEGORY_LABELS: Record<DareCategory, string> = {
   KARAOKE: "Karaoke 30s",
   BAILE: "Baile con video",
+  RAP: "Freestyle / Rap",
   ANECDOTA: "Show",
   BRINDIS: "Brindis",
-  IMITACION: "Imitación",
-  DESAFIO: "Desafío",
+  IMITACION: "Actuación",
+  DESAFIO: "Show",
   PERSONALIZADA: "Reto especial",
 };
 
@@ -31,53 +32,29 @@ const VIDEO_DARES: readonly DareItem[] = VIDEO_DARE_CHALLENGES.map((item) => ({
   text: item.dareText,
 }));
 
-const CHRISTMAS_KARAOKE_DARES: readonly DareItem[] = KARAOKE_SONGS.slice(
-  0,
-  2
-).map((song) => ({
-  category: "KARAOKE" as const,
-  text: song.dareText,
-}));
-
+// === 16-19: ACTUACIÓN Y SHOW ===
 const PARTY_SHOW_DARES: readonly DareItem[] = [
   {
     category: "IMITACION",
-    text: "Relata durante 15 segundos cómo vas a abrir tu regalo como si fuera el gol del Mundial en el último minuto.",
+    text: "Relata durante 15 segundos cómo vas a abrir tu regalo como si fuera el gol en el minuto 90 de la final del Mundial.",
   },
   {
     category: "IMITACION",
-    text: "Declárale tu amor eterno a un vaso de la mesa durante 15 segundos con lágrimas y drama de telenovela.",
+    text: "Declárale tu amor eterno a un vaso o botella de la mesa durante 15 segundos con llanto dramático de telenovela.",
   },
   {
     category: "DESAFIO",
-    text: "Haz una pasarela de modelo profesional de punta a punta del salón con pose final dramática y beso a la cámara.",
+    text: "Haz un desfile de pasarela de supermodelo de punta a punta del salón durante 15 segundos con pose final y beso a la cámara.",
   },
   {
     category: "IMITACION",
-    text: "Vende el primer objeto que tengas al alcance durante 20 segundos como vendedor ambulante anunciando el mejor invento del siglo.",
-  },
-  {
-    category: "DESAFIO",
-    text: "Mira fijamente a los ojos a la persona que tengas enfrente durante 15 segundos sin reírte mientras toda la mesa intenta tentarte.",
-  },
-  {
-    category: "BAILE",
-    text: "Baila durante 20 segundos un lento o cumbia abrazado a una silla como si fuera el amor de tu vida.",
-  },
-  {
-    category: "IMITACION",
-    text: "Manda un saludo navideño de 15 segundos imitando a un famoso, conductor de TV o personaje de película.",
-  },
-  {
-    category: "DESAFIO",
-    text: "Haz una risa malévola de villano de película durante 10 segundos explicando por qué te mereces el mejor regalo.",
+    text: "Agarra el primer objeto que tengas a mano y véndelo a los gritos durante 20 segundos como vendedor de colectivo anunciando el mejor invento del siglo.",
   },
 ];
 
 export const BUILTIN_CHRISTMAS_DARES: readonly DareItem[] = [
   ...VIDEO_DARES,
   ...PARTY_SHOW_DARES,
-  ...CHRISTMAS_KARAOKE_DARES,
 ];
 
 export function buildDarePool(customDares: readonly string[]): DareItem[] {
@@ -110,21 +87,18 @@ export function pickDaresForAssignments(
   const pool = buildDarePool(customDares);
   const customItems = pool.filter((d) => d.category === "PERSONALIZADA");
 
-  // Interleave video challenges (karaokes & reference dances) with party show dares
-  // so every group gets an exciting, varied party experience from the very first turn.
+  // Interleave video challenges (dances, karaokes, rap beats) with acting/show dares
   const shuffledVideos = shuffleItems(VIDEO_DARES);
-  const shuffledRest = shuffleItems([
-    ...PARTY_SHOW_DARES,
-    ...CHRISTMAS_KARAOKE_DARES,
-  ]);
+  const shuffledShow = shuffleItems(PARTY_SHOW_DARES);
 
   const interleavedBuiltIn: DareItem[] = [];
   let v = 0;
-  let r = 0;
-  while (v < shuffledVideos.length || r < shuffledRest.length) {
+  let s = 0;
+  while (v < shuffledVideos.length || s < shuffledShow.length) {
     if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
     if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
-    if (r < shuffledRest.length) interleavedBuiltIn.push(shuffledRest[r++]);
+    if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
+    if (s < shuffledShow.length) interleavedBuiltIn.push(shuffledShow[s++]);
   }
 
   const ordered = [...shuffleItems(customItems), ...interleavedBuiltIn];
