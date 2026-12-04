@@ -87,6 +87,19 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
 
   // === BAILES ICÓNICOS CON VIDEO DE REFERENCIA ===
   {
+    id: "baile-dame-hombro-bulin47",
+    kind: "DANCE_VIDEO",
+    category: "BAILE",
+    title: "Dame Hombro — Bulin 47 (Trend viral)",
+    subtitle: "Video de referencia · 20 segundos",
+    youtubeId: "_LmfS2fEQQg",
+    startSec: 0,
+    durationSec: 20,
+    dareText:
+      "Baila «Dame Hombro» de Bulin 47 durante 20 segundos siguiendo el video viral de referencia.",
+    tip: "¡Suelta los hombros con actitud! Si la mesa se suma, mejor.",
+  },
+  {
     id: "baile-ruso",
     kind: "DANCE_VIDEO",
     category: "BAILE",
