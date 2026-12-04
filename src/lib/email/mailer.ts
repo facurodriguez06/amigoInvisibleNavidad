@@ -11,7 +11,7 @@ export interface SendAssignmentEmailResult {
   errorMessage: string | null;
 }
 
-const BANNER_CID = "christmas-banner@navidad";
+const BANNER_CID = "christmasBanner";
 let cachedBannerBase64: string | null | undefined;
 
 function getBannerPath(): string {
