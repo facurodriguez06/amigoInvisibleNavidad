@@ -164,136 +164,125 @@ export function RevealEnvelope({
       };
 
   /* ==============================================================
-     PHASE 3: OPENED 3-LAYER PHYSICAL ENVELOPE + RISING LETTER CARD
-     Layer 1 (Back): Open crimson-lined envelope back & top flap
-     Layer 2 (Middle): Festive Letter Card rising out of the pocket
-     Layer 3 (Front): Overlapping cream envelope front pocket!
+     PHASE 3: OPENED ENVELOPE WITH TALL LETTER RISING OUT
+     True physical origami geometry:
+     - The Letter rises tall into open space at the top (no roof peak above it!)
+     - Front pocket & open back flap share the EXACT hinge corners at h-36 / sm:h-40
+     - Crimson inner lining peeks naturally inside the V-mouth behind the letter
      ============================================================== */
   if (isRevealed) {
     return (
       <div
         key={`revealed-${stepNumber}`}
-        className="perspective-stage relative mx-auto w-full max-w-3xl pt-10 sm:pt-14"
+        className="perspective-stage relative mx-auto w-full max-w-2xl"
         onMouseMove={handlePointerMove}
         onMouseLeave={handlePointerLeave}
       >
         <div style={tiltStyle} className="relative">
-          {/* LAYER 1 (BACK): Continuous Open Envelope Back + Crimson Inner Lining */}
+          {/* LAYER 1 (BACK): Open Flap hinged at the exact top corners of the pocket */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 right-0 left-0 z-0 h-32 sm:-top-16 sm:h-38"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex flex-col"
           >
+            {/* Open triangular flap angling up behind the middle of the letter */}
             <svg
-              viewBox="0 0 800 160"
+              viewBox="0 0 800 130"
               preserveAspectRatio="none"
-              className="block h-full w-full"
+              className="-mb-px block h-24 w-full sm:h-28"
             >
-              {/* Outer cream paper edge of open top flap — exact 0..800 width */}
               <path
-                d="M 0,160 L 372,10 Q 400,0 428,10 L 800,160 Z"
+                d="M 0,130 L 372,8 Q 400,0 428,8 L 800,130 Z"
                 fill="#EDE3D0"
                 stroke="#DFA938"
                 strokeWidth="3"
               />
-              {/* Festive Crimson Inner Envelope Lining */}
               <path
-                d="M 28,160 L 378,24 Q 400,15 422,24 L 772,160 Z"
+                d="M 28,130 L 378,20 Q 400,12 422,20 L 772,130 Z"
                 fill="#9F1B2F"
               />
-              {/* Gold inner stitch on lining */}
-              <path
-                d="M 52,160 L 385,36 Q 400,29 415,36 L 748,160"
-                fill="none"
-                stroke="#F4D483"
-                strokeWidth="1.5"
-                strokeDasharray="6 6"
-              />
             </svg>
+
+            {/* Crimson inner envelope back matching exact pocket height */}
+            <div className="h-36 w-full rounded-b-3xl border-x-2 border-b-2 border-gold-500 bg-crimson-700 sm:h-40" />
           </div>
 
-          {/* Continuous Envelope Back Walls (exact same width as top flap & front pocket) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-19 right-0 bottom-0 left-0 z-0 rounded-b-3xl border-x-2 border-b-2 border-gold-500 bg-crimson-700 sm:top-21"
-          />
-
-          {/* LAYER 2 (MIDDLE): The Holiday Letter Rising Out of the Envelope! */}
-          <article className="animate-letter-emerge relative z-10 mx-auto w-[90%] rounded-t-3xl border-2 border-gold-500 bg-cream-50 px-5 pt-6 pb-24 text-center shadow-2xl sm:w-[88%] sm:px-10 sm:pt-8 sm:pb-28">
-            {/* Inner Gold Stationery Frame */}
-            <div className="rounded-2xl border border-dashed border-gold-500/80 bg-cream-50 px-4 py-6 sm:px-8 sm:py-7">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-4">
-                <span className="inline-flex items-center gap-2 rounded-full bg-crimson-600 px-4 py-1 text-[11px] font-extrabold tracking-wider text-cream-50 uppercase">
+          {/* LAYER 2 (MIDDLE): Tall Holiday Letter Rising High Above the Envelope! */}
+          <article className="animate-letter-emerge relative z-10 mx-auto w-[86%] rounded-t-3xl border-2 border-gold-500 bg-cream-50 px-5 pt-6 pb-28 text-center shadow-2xl sm:w-[85%] sm:px-9 sm:pt-8 sm:pb-32">
+            <div className="rounded-2xl border border-dashed border-gold-500/80 bg-cream-50 px-4 py-5 sm:px-7 sm:py-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-crimson-600 px-3.5 py-1 text-[10px] font-extrabold tracking-wider text-cream-50 uppercase">
                   <ChristmasStar className="h-3 w-3 text-gold-300 animate-star-twinkle" />
                   <span>Secreto Revelado</span>
                 </span>
-                <span className="rounded-full bg-gold-100 px-3.5 py-1 text-[11px] font-extrabold tracking-wider text-gold-600 uppercase">
+                <span className="rounded-full bg-gold-100 px-3 py-1 text-[10px] font-extrabold tracking-wider text-gold-600 uppercase">
                   Sobre {stepNumber} de {totalSteps}
                 </span>
               </div>
 
-              <p className="animate-editorial-up delay-75 font-script mt-5 text-3xl text-crimson-600 sm:text-4xl">
+              <p className="animate-editorial-up delay-75 font-script mt-4 text-3xl text-crimson-600 sm:text-4xl">
                 ¡Sorpresa de Nochebuena!
               </p>
-              <p className="animate-editorial-up delay-150 mt-0.5 text-xs font-bold tracking-[0.18em] text-ink-600 uppercase">
+              <p className="animate-editorial-up delay-150 mt-0.5 text-[11px] font-bold tracking-[0.18em] text-ink-600 uppercase">
                 Quien preparó el regalo fue
               </p>
 
-              <h2 className="animate-curtain-reveal delay-225 mt-2 pb-1 font-display text-4xl leading-[1.14] font-extrabold tracking-tight text-pine-900 sm:text-6xl">
+              <h2 className="animate-curtain-reveal delay-225 mt-1.5 pb-1 font-display text-4xl leading-[1.14] font-extrabold tracking-tight text-pine-900 sm:text-5xl">
                 {giverName}
               </h2>
 
-              <div className="my-4 flex items-center justify-center gap-3">
-                <span className="animate-rule-draw delay-300 h-0.5 w-14 rounded-full bg-gold-500 sm:w-20" />
-                <HollySprig className="h-7 w-18" />
-                <span className="animate-rule-draw delay-300 h-0.5 w-14 rounded-full bg-gold-500 sm:w-20" />
+              <div className="my-3.5 flex items-center justify-center gap-3">
+                <span className="animate-rule-draw delay-300 h-0.5 w-12 rounded-full bg-gold-500 sm:w-16" />
+                <HollySprig className="h-6 w-16" />
+                <span className="animate-rule-draw delay-300 h-0.5 w-12 rounded-full bg-gold-500 sm:w-16" />
               </div>
 
-              <div className="animate-editorial-scale delay-400 inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border-2 border-gold-500 bg-gold-100 px-6 py-2.5">
-                <GiftBoxIllustration className="h-7 w-7" />
-                <span className="text-xs font-bold tracking-wider text-gold-600 uppercase">
+              <div className="animate-editorial-scale delay-400 inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border-2 border-gold-500 bg-gold-100 px-6 py-2">
+                <GiftBoxIllustration className="h-6 w-6" />
+                <span className="text-[11px] font-bold tracking-wider text-gold-600 uppercase">
                   Le regaló a
                 </span>
-                <span className="font-display text-2xl font-extrabold text-crimson-600 sm:text-3xl">
+                <span className="font-display text-xl font-extrabold text-crimson-600 sm:text-2xl">
                   {receiverName}
                 </span>
               </div>
             </div>
           </article>
 
-          {/* LAYER 3 (FRONT POCKET): Real Overlapping Envelope Pocket Holding the Letter! */}
+          {/* LAYER 3 (FRONT POCKET): Exact h-36 / sm:h-40 Envelope Pocket Holding the Letter */}
           <div
             aria-hidden="true"
-            className="pointer-events-none relative z-20 -mt-20 overflow-hidden rounded-b-3xl border-x-2 border-b-2 border-gold-500 shadow-xl sm:-mt-24"
+            className="pointer-events-none relative z-20 -mt-24 flex h-36 flex-col justify-end overflow-hidden rounded-b-3xl border-x-2 border-b-2 border-gold-500 shadow-xl sm:-mt-28 sm:h-40"
           >
             <svg
-              viewBox="0 0 800 135"
+              viewBox="0 0 800 150"
               preserveAspectRatio="none"
-              className="block h-24 w-full sm:h-28"
+              className="block w-full flex-1"
             >
-              {/* Left & Right Diagonal Side Flaps Folding Over the Letter */}
+              {/* Left Diagonal Side Flap (from top-left hinge corner 0,0) */}
               <polygon
-                points="0,0 400,78 0,135"
+                points="0,0 400,92 0,150"
                 fill="#F3EADF"
                 stroke="#DCCDB4"
-                strokeWidth="1.5"
+                strokeWidth="1.6"
               />
+              {/* Right Diagonal Side Flap (from top-right hinge corner 800,0) */}
               <polygon
-                points="800,0 400,78 800,135"
+                points="800,0 400,92 800,150"
                 fill="#EFE4D2"
                 stroke="#DCCDB4"
-                strokeWidth="1.5"
+                strokeWidth="1.6"
               />
               {/* Bottom Overlapping V-Flap */}
               <path
-                d="M 0,135 L 372,56 Q 400,48 428,56 L 800,135 Z"
+                d="M 0,150 L 368,68 Q 400,58 432,68 L 800,150 Z"
                 fill="#FAF4E8"
                 stroke="#DFA938"
-                strokeWidth="2"
+                strokeWidth="2.2"
               />
             </svg>
 
-            {/* Unsealed Gold Star Badge centered on the pocket */}
-            <div className="absolute top-8 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold-500 bg-pine-900 px-4 py-1 text-[10px] font-extrabold tracking-[0.2em] text-gold-300 uppercase shadow-sm sm:top-10">
+            {/* Wax Seal Medallion Resting Naturally on the Pocket V-Intersection */}
+            <div className="absolute top-[42%] left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border border-gold-500 bg-pine-900 px-4 py-1 text-[10px] font-extrabold tracking-[0.18em] text-gold-300 uppercase shadow-sm">
               <ChristmasStar className="h-3 w-3 text-gold-300" />
               <span>Correo del Polo Norte</span>
               <ChristmasStar className="h-3 w-3 text-gold-300" />
