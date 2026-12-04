@@ -823,7 +823,7 @@ export function AdminConsole({ code }: { code: string }) {
                     </p>
                   </div>
                 ) : (
-                  <ul className="space-y-2.5">
+                  <ul className="max-h-[540px] space-y-2.5 overflow-y-auto pr-1">
                     {participants.map((person, index) => (
                       <li
                         key={person.id}

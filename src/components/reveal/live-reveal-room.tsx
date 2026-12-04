@@ -701,7 +701,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     {participantStatuses.map((person, idx) => (
                       <span
                         key={person.name}
-                        style={{ animationDelay: `${180 + idx * 50}ms` }}
+                        style={{ animationDelay: `${Math.min(idx * 20, 220)}ms` }}
                         className={`animate-editorial-scale inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-display text-sm font-bold transition-colors ${
                           person.confirmed
                             ? "border-pine-900 bg-pine-900 text-cream-50"
@@ -892,7 +892,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     {revealedPairs.map((pair, idx) => (
                       <div
                         key={pair.revealOrder}
-                        style={{ animationDelay: `${idx * 75}ms` }}
+                        style={{ animationDelay: `${Math.min(idx * 25, 260)}ms` }}
                         className="animate-editorial-up flex w-full flex-col overflow-hidden rounded-2xl border-2 border-gold-500/80 bg-cream-100 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.75rem)]"
                       >
                         {/* Gift-Tag Header Strip */}

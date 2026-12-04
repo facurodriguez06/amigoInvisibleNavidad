@@ -358,13 +358,7 @@ export function PhotoRecapStudio({
 
             {generatedVideo && !generating && (
               <div className="mt-4 rounded-xl border border-gold-500/60 bg-pine-900 p-3.5">
-                <video
-                  src={generatedVideo.url}
-                  controls
-                  playsInline
-                  className="aspect-video w-full rounded-lg border border-gold-500/40 bg-pine-950"
-                />
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs font-semibold text-gold-300">
                     Video listo ({generatedVideo.durationSec}s · HD con música
                     navideña)
@@ -378,6 +372,12 @@ export function PhotoRecapStudio({
                     <span>Descargar video</span>
                   </button>
                 </div>
+                <video
+                  src={generatedVideo.url}
+                  controls
+                  playsInline
+                  className="mx-auto max-h-72 w-full rounded-lg border border-gold-500/40 bg-pine-950"
+                />
               </div>
             )}
           </div>
