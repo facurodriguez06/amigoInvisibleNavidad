@@ -123,3 +123,22 @@ export const assignments = pgTable(
     ),
   ]
 );
+
+export const roomPhotos = pgTable(
+  "room_photos",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    eventId: bigint("event_id", { mode: "number" })
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    authorName: text("author_name").notNull(),
+    caption: text("caption"),
+    imageDataUrl: text("image_data_url").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("room_photos_event_id_idx").on(table.eventId)]
+);

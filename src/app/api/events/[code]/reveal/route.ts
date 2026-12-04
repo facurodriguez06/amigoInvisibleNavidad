@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isOrganizerAuthenticated } from "@/lib/auth/session";
 import { getRepository } from "@/lib/db";
 import { normalizeRoomCode } from "@/lib/domain/code";
-import { pickAlternateDare } from "@/lib/domain/dares";
+import { pickAlternateDare, pickDaresForAssignments } from "@/lib/domain/dares";
 import { buildLiveRoomSnapshot } from "@/lib/domain/live-room";
 
 const COUNTDOWN_DURATION_MS = 2000;
@@ -112,12 +112,26 @@ export async function POST(
     let nextRevealAt: Date | null = null;
     let markRevealedOrder: number | undefined;
 
+    let activeAssignments = assignments;
+
     switch (action) {
       case "START": {
         nextStatus = "REVEALING";
         nextIndex = 0;
         nextPhase = "MYSTERY";
         nextRevealAt = null;
+        // Reshuffle fresh random dares on every start/replay so the same dare never sticks at turn 1
+        if (event.daresEnabled && total > 0) {
+          const freshDares = pickDaresForAssignments(total, event.customDares);
+          await Promise.all(
+            assignments.map((item, idx) =>
+              repo.updateAssignmentDare(event.id, item.revealOrder, freshDares[idx])
+            )
+          );
+          activeAssignments = await repo.listAssignmentsWithParticipants(
+            event.id
+          );
+        }
         break;
       }
       case "REVEAL_CURRENT": {
@@ -190,7 +204,7 @@ export async function POST(
     const snapshot = buildLiveRoomSnapshot({
       event: updatedEvent,
       participants,
-      assignments,
+      assignments: activeAssignments,
       isOrganizer: true,
     });
 

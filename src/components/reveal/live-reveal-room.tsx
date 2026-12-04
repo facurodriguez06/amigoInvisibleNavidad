@@ -16,6 +16,7 @@ import {
   InteractiveTwinkleStar,
 } from "@/components/christmas/interactive-ornaments";
 import { HolidayMusicPlayer } from "@/components/christmas/music-player";
+import { PhotoRecapStudio } from "@/components/christmas/photo-recap-studio";
 import {
   ChristmasStar,
   ChristmasTreeCrest,
@@ -62,6 +63,8 @@ export function LiveRevealRoom({ code }: { code: string }) {
 
   // UI toggles (supports TV-only, QR-only, or both side-by-side)
   const [showQrPanel, setShowQrPanel] = useState(false);
+  const [showPhotosModal, setShowPhotosModal] = useState(false);
+  const [photoCount, setPhotoCount] = useState<number>(0);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
@@ -510,6 +513,15 @@ export function LiveRevealRoom({ code }: { code: string }) {
 
             <button
               type="button"
+              onClick={() => setShowPhotosModal(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/80 bg-crimson-600 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-50 uppercase transition-colors hover:bg-crimson-500"
+            >
+              <UiIcon name="camera" className="h-3.5 w-3.5 text-gold-300" />
+              <span>{photoCount > 0 ? `Fotos (${photoCount})` : "Fotos"}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowQrPanel((prev) => !prev)}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
                 showQrPanel
@@ -884,9 +896,21 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     ))}
                   </div>
 
-                  {/* Celebratory Closing Banner */}
-                  <div className="mt-7 text-center">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-gold-500 bg-pine-950 px-5 py-2.5 text-xs font-bold tracking-wider text-gold-300 uppercase shadow-xs">
+                  {/* Celebratory Closing Banner + Photo Album & Recap Video CTA */}
+                  <div className="mt-7 flex flex-col items-center gap-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowPhotosModal(true)}
+                      className="btn-letterpress inline-flex cursor-pointer items-center gap-2.5 rounded-full border-2 border-gold-500 bg-crimson-600 px-7 py-3.5 text-xs font-extrabold tracking-wider text-cream-50 uppercase shadow-lg hover:bg-crimson-500 sm:text-sm"
+                    >
+                      <UiIcon name="video" className="h-4 w-4 text-gold-300" />
+                      <span>
+                        Subir fotos y crear video «¡Feliz Navidad{" "}
+                        {new Date().getFullYear()}!»
+                      </span>
+                    </button>
+
+                    <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/70 bg-pine-950 px-5 py-2 text-xs font-bold tracking-wider text-gold-300 uppercase shadow-xs">
                       <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
                       <span>
                         ¡Todos los sobres abiertos! Que disfruten sus regalos
@@ -1064,6 +1088,17 @@ export function LiveRevealRoom({ code }: { code: string }) {
           )}
         </div>
       </footer>
+
+      {/* Shared Christmas Photo Album & HD Video Recap Studio */}
+      {showPhotosModal && (
+        <PhotoRecapStudio
+          code={event.code}
+          eventTitle={event.title}
+          isOrganizer={isOrganizer}
+          onClose={() => setShowPhotosModal(false)}
+          onPhotoCountChange={setPhotoCount}
+        />
+      )}
 
       {/* Organizer Remote Control PIN Modal */}
       {pinModalOpen && (

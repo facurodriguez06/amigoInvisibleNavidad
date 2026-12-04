@@ -75,6 +75,15 @@ export interface PublicParticipantStatus {
   confirmedAt: string | null;
 }
 
+export interface RoomPhotoRecord {
+  id: number;
+  eventId: number;
+  authorName: string;
+  caption: string | null;
+  imageDataUrl: string;
+  createdAt: string;
+}
+
 export interface LiveRoomSnapshot {
   event: {
     code: string;

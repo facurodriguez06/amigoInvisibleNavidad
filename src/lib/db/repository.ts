@@ -7,6 +7,7 @@ import type {
   EventStatus,
   ParticipantRecord,
   RevealPhase,
+  RoomPhotoRecord,
 } from "@/lib/domain/types";
 
 export interface CreateEventInput {
@@ -36,6 +37,13 @@ export interface UpdateRevealStateInput {
   revealPhase: RevealPhase;
   revealAt: Date | null;
   markRevealedOrder?: number;
+}
+
+export interface AddRoomPhotoInput {
+  eventId: number;
+  authorName: string;
+  caption: string | null;
+  imageDataUrl: string;
 }
 
 export interface SecretSantaRepository {
@@ -74,4 +82,7 @@ export interface SecretSantaRepository {
     errorMessage: string | null
   ): Promise<void>;
   updateRevealState(input: UpdateRevealStateInput): Promise<EventRecord>;
+  listPhotos(eventId: number): Promise<RoomPhotoRecord[]>;
+  addPhoto(input: AddRoomPhotoInput): Promise<RoomPhotoRecord>;
+  deletePhoto(eventId: number, photoId: number): Promise<boolean>;
 }

@@ -8,9 +8,11 @@ import type {
   EmailStatus,
   EventRecord,
   ParticipantRecord,
+  RoomPhotoRecord,
 } from "@/lib/domain/types";
 import type {
   AddParticipantInput,
+  AddRoomPhotoInput,
   CreateEventInput,
   DrawPairWithDare,
   SecretSantaRepository,
@@ -21,18 +23,22 @@ interface LocalStoreData {
   nextEventId: number;
   nextParticipantId: number;
   nextAssignmentId: number;
+  nextPhotoId?: number;
   events: EventRecord[];
   participants: ParticipantRecord[];
   assignments: AssignmentRecord[];
+  photos?: RoomPhotoRecord[];
 }
 
 const DEFAULT_STORE: LocalStoreData = {
   nextEventId: 1,
   nextParticipantId: 1,
   nextAssignmentId: 1,
+  nextPhotoId: 1,
   events: [],
   participants: [],
   assignments: [],
+  photos: [],
 };
 
 export class LocalFileSecretSantaRepository implements SecretSantaRepository {
@@ -358,5 +364,42 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
 
     this.writeStore(store);
     return event;
+  }
+
+  async listPhotos(eventId: number): Promise<RoomPhotoRecord[]> {
+    const store = this.readStore();
+    return (store.photos ?? [])
+      .filter((p) => p.eventId === eventId)
+      .sort((a, b) => a.id - b.id);
+  }
+
+  async addPhoto(input: AddRoomPhotoInput): Promise<RoomPhotoRecord> {
+    const store = this.readStore();
+    if (!store.photos) store.photos = [];
+    if (!store.nextPhotoId) store.nextPhotoId = 1;
+
+    const record: RoomPhotoRecord = {
+      id: store.nextPhotoId++,
+      eventId: input.eventId,
+      authorName: input.authorName,
+      caption: input.caption,
+      imageDataUrl: input.imageDataUrl,
+      createdAt: new Date().toISOString(),
+    };
+    store.photos.push(record);
+    this.writeStore(store);
+    return record;
+  }
+
+  async deletePhoto(eventId: number, photoId: number): Promise<boolean> {
+    const store = this.readStore();
+    if (!store.photos) return false;
+    const before = store.photos.length;
+    store.photos = store.photos.filter(
+      (p) => !(p.eventId === eventId && p.id === photoId)
+    );
+    const removed = store.photos.length < before;
+    if (removed) this.writeStore(store);
+    return removed;
   }
 }

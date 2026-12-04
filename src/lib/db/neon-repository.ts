@@ -10,15 +10,17 @@ import type {
   EventStatus,
   ParticipantRecord,
   RevealPhase,
+  RoomPhotoRecord,
 } from "@/lib/domain/types";
 import type {
   AddParticipantInput,
+  AddRoomPhotoInput,
   CreateEventInput,
   DrawPairWithDare,
   SecretSantaRepository,
   UpdateRevealStateInput,
 } from "./repository";
-import { assignments, events, participants } from "./schema";
+import { assignments, events, participants, roomPhotos } from "./schema";
 
 let schemaEnsured = false;
 
@@ -133,6 +135,18 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
     await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS assignments_event_giver_unique ON assignments (event_id, giver_id)`;
     await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS assignments_event_receiver_unique ON assignments (event_id, receiver_id)`;
     await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS assignments_event_order_unique ON assignments (event_id, reveal_order)`;
+
+    await this.sqlClient`
+      CREATE TABLE IF NOT EXISTS room_photos (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        author_name TEXT NOT NULL,
+        caption TEXT,
+        image_data_url TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `;
+    await this.sqlClient`CREATE INDEX IF NOT EXISTS room_photos_event_id_idx ON room_photos (event_id)`;
 
     schemaEnsured = true;
   }
@@ -434,5 +448,54 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
 
     const [updated] = await queries[0];
     return toEventRecord(updated);
+  }
+
+  async listPhotos(eventId: number): Promise<RoomPhotoRecord[]> {
+    await this.ensureSchema();
+    const rows = await this.db
+      .select()
+      .from(roomPhotos)
+      .where(eq(roomPhotos.eventId, eventId))
+      .orderBy(asc(roomPhotos.id));
+
+    return rows.map((row) => ({
+      id: row.id,
+      eventId: row.eventId,
+      authorName: row.authorName,
+      caption: row.caption ?? null,
+      imageDataUrl: row.imageDataUrl,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  async addPhoto(input: AddRoomPhotoInput): Promise<RoomPhotoRecord> {
+    await this.ensureSchema();
+    const [row] = await this.db
+      .insert(roomPhotos)
+      .values({
+        eventId: input.eventId,
+        authorName: input.authorName,
+        caption: input.caption,
+        imageDataUrl: input.imageDataUrl,
+      })
+      .returning();
+
+    return {
+      id: row.id,
+      eventId: row.eventId,
+      authorName: row.authorName,
+      caption: row.caption ?? null,
+      imageDataUrl: row.imageDataUrl,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async deletePhoto(eventId: number, photoId: number): Promise<boolean> {
+    await this.ensureSchema();
+    const deleted = await this.db
+      .delete(roomPhotos)
+      .where(and(eq(roomPhotos.eventId, eventId), eq(roomPhotos.id, photoId)))
+      .returning({ id: roomPhotos.id });
+    return deleted.length > 0;
   }
 }

@@ -86,22 +86,10 @@ export function pickDaresForAssignments(
 ): DareItem[] {
   const pool = buildDarePool(customDares);
   const customItems = pool.filter((d) => d.category === "PERSONALIZADA");
+  const builtInItems = pool.filter((d) => d.category !== "PERSONALIZADA");
 
-  // Interleave video challenges (dances, karaokes, rap beats) with acting/show dares
-  const shuffledVideos = shuffleItems(VIDEO_DARES);
-  const shuffledShow = shuffleItems(PARTY_SHOW_DARES);
-
-  const interleavedBuiltIn: DareItem[] = [];
-  let v = 0;
-  let s = 0;
-  while (v < shuffledVideos.length || s < shuffledShow.length) {
-    if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
-    if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
-    if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
-    if (s < shuffledShow.length) interleavedBuiltIn.push(shuffledShow[s++]);
-  }
-
-  const ordered = [...shuffleItems(customItems), ...interleavedBuiltIn];
+  // Pure uniform Fisher-Yates shuffle across all built-in dares so every turn is truly random
+  const ordered = [...shuffleItems(customItems), ...shuffleItems(builtInItems)];
   const result: DareItem[] = [];
   for (let i = 0; i < count; i++) {
     result.push(ordered[i % ordered.length]);
