@@ -5,10 +5,12 @@ import {
   DARE_CATEGORY_LABELS,
   type DareCategory,
 } from "@/lib/domain/dares";
+import { findVideoChallengeByDareText } from "@/lib/domain/dare-media";
 import {
   extractDareDurationSeconds,
   findKaraokeSongByDareText,
 } from "@/lib/domain/karaoke";
+import { DareVideoPlayer } from "./dare-video-player";
 import {
   KaraokeDarePlayer,
   TimedDareStopwatch,
@@ -312,10 +314,14 @@ export function RevealEnvelope({
      + Host-only "Reto cumplido — Revelar sobre" button
      ============================================================== */
   if (phase === "MYSTERY" && dare) {
-    const karaokeSong = findKaraokeSongByDareText(dare.text);
-    const timedSeconds = karaokeSong
+    const videoChallenge = findVideoChallengeByDareText(dare.text);
+    const karaokeSong = videoChallenge
       ? null
-      : extractDareDurationSeconds(dare.text);
+      : findKaraokeSongByDareText(dare.text);
+    const timedSeconds =
+      videoChallenge || karaokeSong
+        ? null
+        : extractDareDurationSeconds(dare.text);
 
     return (
       <div
@@ -391,6 +397,13 @@ export function RevealEnvelope({
                 <p className="mt-4 font-display text-xl leading-snug font-bold text-cream-50 sm:text-2xl">
                   “{dare.text}”
                 </p>
+
+                {videoChallenge && (
+                  <DareVideoPlayer
+                    key={videoChallenge.id}
+                    challenge={videoChallenge}
+                  />
+                )}
 
                 {karaokeSong && (
                   <KaraokeDarePlayer key={karaokeSong.id} song={karaokeSong} />

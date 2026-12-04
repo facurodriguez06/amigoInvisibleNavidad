@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { VIDEO_DARE_CHALLENGES } from "./dare-media";
 import { KARAOKE_SONGS } from "./karaoke";
 
 export type DareCategory =
@@ -17,101 +18,66 @@ export interface DareItem {
 
 export const DARE_CATEGORY_LABELS: Record<DareCategory, string> = {
   KARAOKE: "Karaoke 30s",
-  BAILE: "Baile",
-  ANECDOTA: "Anécdota",
+  BAILE: "Baile con video",
+  ANECDOTA: "Show",
   BRINDIS: "Brindis",
   IMITACION: "Imitación",
   DESAFIO: "Desafío",
   PERSONALIZADA: "Reto especial",
 };
 
-const KARAOKE_DARES: readonly DareItem[] = KARAOKE_SONGS.map((song) => ({
+const VIDEO_DARES: readonly DareItem[] = VIDEO_DARE_CHALLENGES.map((item) => ({
+  category: item.category,
+  text: item.dareText,
+}));
+
+const CHRISTMAS_KARAOKE_DARES: readonly DareItem[] = KARAOKE_SONGS.slice(
+  0,
+  2
+).map((song) => ({
   category: "KARAOKE" as const,
   text: song.dareText,
 }));
 
+const PARTY_SHOW_DARES: readonly DareItem[] = [
+  {
+    category: "IMITACION",
+    text: "Relata durante 15 segundos cómo vas a abrir tu regalo como si fuera el gol del Mundial en el último minuto.",
+  },
+  {
+    category: "IMITACION",
+    text: "Declárale tu amor eterno a un vaso de la mesa durante 15 segundos con lágrimas y drama de telenovela.",
+  },
+  {
+    category: "DESAFIO",
+    text: "Haz una pasarela de modelo profesional de punta a punta del salón con pose final dramática y beso a la cámara.",
+  },
+  {
+    category: "IMITACION",
+    text: "Vende el primer objeto que tengas al alcance durante 20 segundos como vendedor ambulante anunciando el mejor invento del siglo.",
+  },
+  {
+    category: "DESAFIO",
+    text: "Mira fijamente a los ojos a la persona que tengas enfrente durante 15 segundos sin reírte mientras toda la mesa intenta tentarte.",
+  },
+  {
+    category: "BAILE",
+    text: "Baila durante 20 segundos un lento o cumbia abrazado a una silla como si fuera el amor de tu vida.",
+  },
+  {
+    category: "IMITACION",
+    text: "Manda un saludo navideño de 15 segundos imitando a un famoso, conductor de TV o personaje de película.",
+  },
+  {
+    category: "DESAFIO",
+    text: "Haz una risa malévola de villano de película durante 10 segundos explicando por qué te mereces el mejor regalo.",
+  },
+];
+
 export const BUILTIN_CHRISTMAS_DARES: readonly DareItem[] = [
-  ...KARAOKE_DARES,
-  {
-    category: "BAILE",
-    text: "Baila durante 10 segundos una coreografía navideña inventada frente a todos.",
-  },
-  {
-    category: "BAILE",
-    text: "Haz un paso de baile en cámara lenta mientras todos cuentan hasta cinco.",
-  },
-  {
-    category: "BAILE",
-    text: "Baila como si estuvieras abriendo el mejor regalo de tu vida sin usar palabras.",
-  },
-  {
-    category: "ANECDOTA",
-    text: "Cuenta en 20 segundos la anécdota más graciosa que te haya pasado en una Navidad.",
-  },
-  {
-    category: "ANECDOTA",
-    text: "Confiesa cuál fue el regalo más raro o inesperado que recibiste alguna vez.",
-  },
-  {
-    category: "ANECDOTA",
-    text: "Cuenta un momento inolvidable de este año que todavía te haga reír.",
-  },
-  {
-    category: "ANECDOTA",
-    text: "Nombra a alguien de la mesa y cuenta un recuerdo divertido que compartieron.",
-  },
-  {
-    category: "BRINDIS",
-    text: "Levanta tu copa y haz un brindis rimado de al menos dos versos para toda la mesa.",
-  },
-  {
-    category: "BRINDIS",
-    text: "Dedica un brindis dramático de película deseando algo bueno para el año que viene.",
-  },
-  {
-    category: "BRINDIS",
-    text: "Haz un brindis agradeciendo en una frase a la persona que está sentada a tu derecha.",
-  },
-  {
-    category: "IMITACION",
-    text: "Imita la risa clásica de Papá Noel con voz grave y gesto de trineo durante 5 segundos.",
-  },
-  {
-    category: "IMITACION",
-    text: "Actúa como presentador de televisión anunciando que por fin llegó el momento de tu regalo.",
-  },
-  {
-    category: "IMITACION",
-    text: "Imita a un reno cansado después de repartir regalos toda la noche.",
-  },
-  {
-    category: "IMITACION",
-    text: "Di 'Feliz Navidad' con tres acentos distintos sin reírte.",
-  },
-  {
-    category: "DESAFIO",
-    text: "Canta el estribillo de un villancico navideño (o tararéalo con mucho sentimiento).",
-  },
-  {
-    category: "DESAFIO",
-    text: "Haz tres cumplidos sinceros en menos de 15 segundos a tres personas distintas de la sala.",
-  },
-  {
-    category: "DESAFIO",
-    text: "Adivina en voz alta quién crees que te regaló y explica por qué antes de abrir el sobre.",
-  },
-  {
-    category: "DESAFIO",
-    text: "Sostén un brindis imaginario y recita tres deseos para esta noche sin repetir palabras.",
-  },
-  {
-    category: "DESAFIO",
-    text: "Di un trabalenguas rápido o inventa un lema oficial para la Navidad de este grupo.",
-  },
-  {
-    category: "DESAFIO",
-    text: "Posa como estatua navideña durante 8 segundos mientras el resto decide si aprueba la pose.",
-  },
+  ...VIDEO_DARES,
+  ...PARTY_SHOW_DARES,
+  ...CHRISTMAS_KARAOKE_DARES,
 ];
 
 export function buildDarePool(customDares: readonly string[]): DareItem[] {
@@ -126,49 +92,42 @@ export function buildDarePool(customDares: readonly string[]): DareItem[] {
   return [...customItems, ...BUILTIN_CHRISTMAS_DARES];
 }
 
+function shuffleItems<T>(items: readonly T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
 export function pickDaresForAssignments(
   count: number,
   customDares: readonly string[]
 ): DareItem[] {
   const pool = buildDarePool(customDares);
-  // Prioritize custom dares first (shuffled), then fill with shuffled built-in dares
   const customItems = pool.filter((d) => d.category === "PERSONALIZADA");
-  const builtInItems = pool.filter((d) => d.category !== "PERSONALIZADA");
 
-  const shuffle = <T,>(items: readonly T[]): T[] => {
-    const arr = [...items];
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = randomInt(0, i + 1);
-      const tmp = arr[i];
-      arr[i] = arr[j];
-      arr[j] = tmp;
-    }
-    return arr;
-  };
+  // Interleave video challenges (karaokes & reference dances) with party show dares
+  // so every group gets an exciting, varied party experience from the very first turn.
+  const shuffledVideos = shuffleItems(VIDEO_DARES);
+  const shuffledRest = shuffleItems([
+    ...PARTY_SHOW_DARES,
+    ...CHRISTMAS_KARAOKE_DARES,
+  ]);
 
-  const orderedCustom = shuffle(customItems);
-  const karaokeItems = shuffle(
-    builtInItems.filter((d) => d.category === "KARAOKE")
-  );
-  const otherBuiltIns = shuffle(
-    builtInItems.filter((d) => d.category !== "KARAOKE")
-  );
-
-  // Interleave karaoke challenges naturally so groups reliably get interactive karaoke rounds
-  const mixedBuiltIns: DareItem[] = [];
-  let kIdx = 0;
-  let oIdx = 0;
-  while (kIdx < karaokeItems.length || oIdx < otherBuiltIns.length) {
-    if (kIdx < karaokeItems.length && mixedBuiltIns.length % 3 === 0) {
-      mixedBuiltIns.push(karaokeItems[kIdx++]);
-    } else if (oIdx < otherBuiltIns.length) {
-      mixedBuiltIns.push(otherBuiltIns[oIdx++]);
-    } else if (kIdx < karaokeItems.length) {
-      mixedBuiltIns.push(karaokeItems[kIdx++]);
-    }
+  const interleavedBuiltIn: DareItem[] = [];
+  let v = 0;
+  let r = 0;
+  while (v < shuffledVideos.length || r < shuffledRest.length) {
+    if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
+    if (v < shuffledVideos.length) interleavedBuiltIn.push(shuffledVideos[v++]);
+    if (r < shuffledRest.length) interleavedBuiltIn.push(shuffledRest[r++]);
   }
 
-  const ordered = [...orderedCustom, ...mixedBuiltIns];
+  const ordered = [...shuffleItems(customItems), ...interleavedBuiltIn];
   const result: DareItem[] = [];
   for (let i = 0; i < count; i++) {
     result.push(ordered[i % ordered.length]);
