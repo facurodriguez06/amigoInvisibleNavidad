@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getRepository } from "@/lib/db";
 import { resolveEventStartAt } from "@/lib/domain/schedule";
 import { sendReminderEmail } from "@/lib/email/mailer";
+import { getPublicBaseUrl } from "@/lib/http/base-url";
 
 const ONE_DAY_WINDOW_MS = 26 * 60 * 60 * 1000;
 
@@ -11,13 +12,6 @@ function getExpectedCronSecret(): string {
     process.env.EMAIL_WEBHOOK_SECRET?.trim() ||
     ""
   );
-}
-
-function getBaseUrl(request: Request): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-  const url = new URL(request.url);
-  return `${url.protocol}//${url.host}`;
 }
 
 /**
@@ -43,7 +37,7 @@ export async function GET(request: Request) {
     const repo = getRepository();
     const pendingEvents = await repo.listDrawnEventsPendingReminder();
     const now = new Date();
-    const baseUrl = getBaseUrl(request);
+    const baseUrl = getPublicBaseUrl(request);
 
     const processed: {
       code: string;

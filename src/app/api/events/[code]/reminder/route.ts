@@ -3,13 +3,7 @@ import { isOrganizerAuthenticated } from "@/lib/auth/session";
 import { getRepository } from "@/lib/db";
 import { normalizeRoomCode } from "@/lib/domain/code";
 import { sendReminderEmail } from "@/lib/email/mailer";
-
-function getBaseUrl(request: Request): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-  const url = new URL(request.url);
-  return `${url.protocol}//${url.host}`;
-}
+import { getPublicBaseUrl } from "@/lib/http/base-url";
 
 /**
  * Organizer-triggered endpoint to send the "Mañana es el Amigo Invisible"
@@ -48,7 +42,7 @@ export async function POST(
       );
     }
 
-    const roomUrl = `${getBaseUrl(request)}/sala/${encodeURIComponent(event.code)}`;
+    const roomUrl = `${getPublicBaseUrl(request)}/sala/${encodeURIComponent(event.code)}`;
     let sent = 0;
     let simulated = 0;
     let failed = 0;
