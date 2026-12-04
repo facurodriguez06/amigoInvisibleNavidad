@@ -49,6 +49,13 @@ export interface SecretSantaRepository {
   listParticipants(eventId: number): Promise<ParticipantRecord[]>;
   addParticipant(input: AddParticipantInput): Promise<ParticipantRecord>;
   removeParticipant(eventId: number, participantId: number): Promise<boolean>;
+  ensureParticipantConfirmToken(participantId: number): Promise<string>;
+  findParticipantByConfirmToken(
+    token: string
+  ): Promise<{ participant: ParticipantRecord; event: EventRecord } | null>;
+  confirmParticipantByToken(
+    token: string
+  ): Promise<{ participant: ParticipantRecord; event: EventRecord } | null>;
   saveDrawAssignments(
     eventId: number,
     pairs: readonly DrawPairWithDare[]

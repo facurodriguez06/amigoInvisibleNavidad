@@ -85,6 +85,13 @@ export function buildLiveRoomSnapshot(params: {
     };
   }
 
+  const participantStatuses = participants.map((p) => ({
+    name: p.name,
+    confirmed: Boolean(p.confirmedAt),
+    confirmedAt: p.confirmedAt,
+  }));
+  const confirmedCount = participantStatuses.filter((p) => p.confirmed).length;
+
   return {
     event: {
       code: event.code,
@@ -98,10 +105,12 @@ export function buildLiveRoomSnapshot(params: {
       revealPhase: effectivePhase,
       revealAt: event.revealAt,
       totalParticipants: participants.length,
+      confirmedCount,
     },
     serverNow: now.toISOString(),
     isOrganizer,
     participantNames: participants.map((p) => p.name),
+    participantStatuses,
     currentCard,
     revealedPairs,
   };

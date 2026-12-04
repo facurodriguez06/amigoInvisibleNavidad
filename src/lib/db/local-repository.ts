@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { DareItem } from "@/lib/domain/dares";
@@ -117,6 +118,11 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
     const store = this.readStore();
     return store.participants
       .filter((p) => p.eventId === eventId)
+      .map((p) => ({
+        ...p,
+        confirmToken: p.confirmToken ?? null,
+        confirmedAt: p.confirmedAt ?? null,
+      }))
       .sort((a, b) => a.id - b.id);
   }
 
@@ -139,6 +145,8 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
       eventId: input.eventId,
       name: input.name,
       email: normalizedEmail,
+      confirmToken: randomBytes(20).toString("hex"),
+      confirmedAt: null,
       emailStatus: "PENDING",
       emailError: null,
       emailSentAt: null,
@@ -147,6 +155,68 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
     store.participants.push(record);
     this.writeStore(store);
     return record;
+  }
+
+  async ensureParticipantConfirmToken(participantId: number): Promise<string> {
+    const store = this.readStore();
+    const target = store.participants.find((p) => p.id === participantId);
+    if (!target) {
+      throw new Error("PARTICIPANT_NOT_FOUND");
+    }
+    if (target.confirmToken) return target.confirmToken;
+    target.confirmToken = randomBytes(20).toString("hex");
+    this.writeStore(store);
+    return target.confirmToken;
+  }
+
+  async findParticipantByConfirmToken(
+    token: string
+  ): Promise<{ participant: ParticipantRecord; event: EventRecord } | null> {
+    const store = this.readStore();
+    const p = store.participants.find((item) => item.confirmToken === token);
+    if (!p) return null;
+    const e = store.events.find((item) => item.id === p.eventId);
+    if (!e) return null;
+    return {
+      participant: {
+        ...p,
+        confirmToken: p.confirmToken ?? null,
+        confirmedAt: p.confirmedAt ?? null,
+      },
+      event: {
+        ...e,
+        daresEnabled: e.daresEnabled ?? true,
+        customDares: Array.isArray(e.customDares) ? e.customDares : [],
+      },
+    };
+  }
+
+  async confirmParticipantByToken(
+    token: string
+  ): Promise<{ participant: ParticipantRecord; event: EventRecord } | null> {
+    const store = this.readStore();
+    const p = store.participants.find((item) => item.confirmToken === token);
+    if (!p) return null;
+    const e = store.events.find((item) => item.id === p.eventId);
+    if (!e) return null;
+
+    if (!p.confirmedAt) {
+      p.confirmedAt = new Date().toISOString();
+      this.writeStore(store);
+    }
+
+    return {
+      participant: {
+        ...p,
+        confirmToken: p.confirmToken ?? null,
+        confirmedAt: p.confirmedAt ?? null,
+      },
+      event: {
+        ...e,
+        daresEnabled: e.daresEnabled ?? true,
+        customDares: Array.isArray(e.customDares) ? e.customDares : [],
+      },
+    };
   }
 
   async removeParticipant(

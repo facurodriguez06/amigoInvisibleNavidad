@@ -59,6 +59,8 @@ export const participants = pgTable(
       .references(() => events.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     email: text("email").notNull(),
+    confirmToken: text("confirm_token"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     emailStatus: text("email_status").notNull().default("PENDING"),
     emailError: text("email_error"),
     emailSentAt: timestamp("email_sent_at", { withTimezone: true }),

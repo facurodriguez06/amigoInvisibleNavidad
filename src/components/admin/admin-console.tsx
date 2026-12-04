@@ -36,6 +36,7 @@ interface AdminParticipant {
   id: number;
   name: string;
   email: string;
+  confirmedAt?: string | null;
   emailStatus: EmailStatus;
   emailError: string | null;
   emailSentAt: string | null;
@@ -769,8 +770,31 @@ export function AdminConsole({ code }: { code: string }) {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2.5 shrink-0">
-                          {!isDraft && <EmailBadge status={person.emailStatus} />}
+                        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                          {!isDraft && (
+                            <>
+                              <EmailBadge status={person.emailStatus} />
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase ${
+                                  person.confirmedAt
+                                    ? "border-gold-500 bg-gold-100 text-pine-900"
+                                    : "border-cream-300 bg-cream-100 text-ink-600"
+                                }`}
+                              >
+                                {person.confirmedAt && (
+                                  <UiIcon
+                                    name="check"
+                                    className="h-3 w-3 text-pine-900"
+                                  />
+                                )}
+                                <span>
+                                  {person.confirmedAt
+                                    ? "Confirmó"
+                                    : "Sin confirmar"}
+                                </span>
+                              </span>
+                            </>
+                          )}
 
                           {isDraft ? (
                             <button

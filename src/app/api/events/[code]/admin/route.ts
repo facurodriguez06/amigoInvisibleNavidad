@@ -62,6 +62,7 @@ export async function GET(
           id: p.id,
           name: p.name,
           email: p.email,
+          confirmedAt: p.confirmedAt,
           emailStatus: p.emailStatus,
           emailError: p.emailError,
           emailSentAt: p.emailSentAt,

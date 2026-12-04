@@ -6,6 +6,7 @@ export interface ChristmasEmailParams {
   eventDate: string | null;
   notes: string | null;
   revealUrl: string | null;
+  confirmUrl?: string | null;
   bannerCid?: string;
 }
 
@@ -29,6 +30,7 @@ export function buildChristmasEmail(params: ChristmasEmailParams): {
   const safeBudget = params.budget ? escapeHtml(params.budget) : null;
   const safeDate = params.eventDate ? escapeHtml(params.eventDate) : null;
   const safeNotes = params.notes ? escapeHtml(params.notes) : null;
+  const safeConfirmUrl = params.confirmUrl ? escapeHtml(params.confirmUrl) : null;
 
   const subject = `Tu Amigo Invisible de Navidad — ${params.eventTitle}`;
 
@@ -46,7 +48,12 @@ export function buildChristmasEmail(params: ChristmasEmailParams): {
     ...detailLines,
     "",
     "Guarda el secreto hasta la noche de la revelación. ¡Felices Fiestas!",
-  ].join("\n");
+    params.confirmUrl
+      ? `\nConfirma que recibiste tu Amigo Invisible aquí: ${params.confirmUrl}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const fontStack =
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -159,6 +166,36 @@ export function buildChristmasEmail(params: ChristmasEmailParams): {
                     </td>
                   </tr>
                 </table>
+
+                <!-- BIG FESTIVE CONFIRMATION CALL-TO-ACTION CARD -->
+                ${
+                  safeConfirmUrl
+                    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px 0;background-color:#FBF2D9;border:2px solid #DFA938;border-radius:22px;">
+                        <tr>
+                          <td style="padding:24px 22px 26px 22px;text-align:center;">
+                            <p style="margin:0 0 6px 0;font-family:${fontStack};font-size:12px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#9D731E;">
+                              Paso importante
+                            </p>
+                            <p style="margin:0 0 18px 0;font-family:${fontStack};font-size:17px;font-weight:800;color:#133B2D;line-height:1.35;">
+                              Confirma que ya viste tu Amigo Invisible
+                            </p>
+                            <table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 14px auto;">
+                              <tr>
+                                <td align="center" style="background-color:#C4253B;border:2px solid #9F1B2F;border-radius:999px;">
+                                  <a href="${safeConfirmUrl}" target="_blank" style="display:inline-block;padding:17px 34px;font-family:${fontStack};font-size:15px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#FFFDF8;text-decoration:none;">
+                                    Confirmar mi participación
+                                  </a>
+                                </td>
+                              </tr>
+                            </table>
+                            <p style="margin:0;font-family:${fontStack};font-size:12px;line-height:1.5;color:#5C5347;">
+                              Tu confirmación aparecerá en la sala pública para que todos sepan que ya recibiste tu correo (sin revelar a quién regalas).
+                            </p>
+                          </td>
+                        </tr>
+                      </table>`
+                    : ""
+                }
 
                 <!-- Clean Warm Details Card -->
                 ${

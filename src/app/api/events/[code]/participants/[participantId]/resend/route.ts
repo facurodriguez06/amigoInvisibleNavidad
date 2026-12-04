@@ -64,6 +64,12 @@ export async function POST(
 
     const origin = resolvePublicOrigin(request);
     const revealUrl = origin ? `${origin}/sala/${event.code}` : null;
+    const confirmToken = await repo.ensureParticipantConfirmToken(
+      match.giver.id
+    );
+    const confirmUrl = origin
+      ? `${origin}/confirmar/${encodeURIComponent(confirmToken)}`
+      : null;
 
     const result = await sendSecretSantaEmail(match.giver.email, {
       eventTitle: event.title,
@@ -73,6 +79,7 @@ export async function POST(
       eventDate: event.eventDate,
       notes: event.notes,
       revealUrl,
+      confirmUrl,
     });
 
     await repo.updateParticipantEmailStatus(

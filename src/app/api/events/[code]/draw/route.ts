@@ -74,6 +74,13 @@ export async function POST(
     let failed = 0;
 
     for (const item of assignments) {
+      const confirmToken = await repo.ensureParticipantConfirmToken(
+        item.giver.id
+      );
+      const confirmUrl = origin
+        ? `${origin}/confirmar/${encodeURIComponent(confirmToken)}`
+        : null;
+
       const result = await sendSecretSantaEmail(item.giver.email, {
         eventTitle: event.title,
         giverName: item.giver.name,
@@ -82,6 +89,7 @@ export async function POST(
         eventDate: event.eventDate,
         notes: event.notes,
         revealUrl,
+        confirmUrl,
       });
 
       await repo.updateParticipantEmailStatus(
@@ -105,6 +113,7 @@ export async function POST(
         id: p.id,
         name: p.name,
         email: p.email,
+        confirmedAt: p.confirmedAt,
         emailStatus: p.emailStatus,
         emailError: p.emailError,
         emailSentAt: p.emailSentAt,

@@ -355,8 +355,13 @@ export function LiveRevealRoom({ code }: { code: string }) {
     );
   }
 
-  const { event, isOrganizer, currentCard, revealedPairs, participantNames } =
-    snapshot;
+  const {
+    event,
+    isOrganizer,
+    currentCard,
+    revealedPairs,
+    participantStatuses,
+  } = snapshot;
 
   const isCountdownFinishedLocally =
     event.revealPhase === "COUNTDOWN" &&
@@ -636,17 +641,60 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     <span className="animate-rule-draw delay-225 h-0.5 w-14 rounded-full bg-gold-500" />
                   </div>
 
-                  <p className="text-xs font-bold tracking-[0.18em] text-gold-600 uppercase">
-                    Participantes en el misterio ({participantNames.length})
-                  </p>
-                  <div className="mt-3 flex flex-wrap justify-center gap-2">
-                    {participantNames.map((name, idx) => (
+                  <div className="mx-auto max-w-md">
+                    <div className="flex items-center justify-between text-xs font-bold tracking-[0.14em] text-pine-900 uppercase">
+                      <span>Confirmaciones del grupo</span>
+                      <span className="text-crimson-600">
+                        {event.confirmedCount} de {event.totalParticipants}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-cream-300 bg-cream-200">
+                      <div
+                        className="h-full rounded-full bg-pine-800 transition-all duration-500"
+                        style={{
+                          width: `${
+                            event.totalParticipants > 0
+                              ? Math.round(
+                                  (event.confirmedCount /
+                                    event.totalParticipants) *
+                                    100
+                                )
+                              : 0
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                    {participantStatuses.map((person, idx) => (
                       <span
-                        key={name}
-                        style={{ animationDelay: `${200 + idx * 55}ms` }}
-                        className="animate-editorial-scale rounded-full border border-cream-300 bg-pine-100 px-4 py-1.5 font-display text-sm font-bold text-pine-900 transition-colors hover:border-gold-500 hover:bg-gold-100"
+                        key={person.name}
+                        style={{ animationDelay: `${180 + idx * 50}ms` }}
+                        className={`animate-editorial-scale inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-display text-sm font-bold transition-colors ${
+                          person.confirmed
+                            ? "border-pine-900 bg-pine-900 text-cream-50"
+                            : "border-cream-300 bg-cream-100 text-ink-600"
+                        }`}
                       >
-                        {name}
+                        {person.confirmed ? (
+                          <UiIcon
+                            name="check"
+                            className="h-3.5 w-3.5 text-gold-300"
+                          />
+                        ) : (
+                          <span className="h-2 w-2 rounded-full bg-gold-500" />
+                        )}
+                        <span>{person.name}</span>
+                        <span
+                          className={`text-[10px] font-sans font-bold tracking-wider uppercase ${
+                            person.confirmed
+                              ? "text-gold-300"
+                              : "text-ink-600/75"
+                          }`}
+                        >
+                          {person.confirmed ? "Confirmó" : "Pendiente"}
+                        </span>
                       </span>
                     ))}
                   </div>

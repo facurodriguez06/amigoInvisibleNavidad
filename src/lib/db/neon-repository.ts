@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { and, asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -49,6 +50,8 @@ function toParticipantRecord(
     eventId: row.eventId,
     name: row.name,
     email: row.email,
+    confirmToken: row.confirmToken ?? null,
+    confirmedAt: row.confirmedAt ? row.confirmedAt.toISOString() : null,
     emailStatus: row.emailStatus as EmailStatus,
     emailError: row.emailError,
     emailSentAt: row.emailSentAt ? row.emailSentAt.toISOString() : null,
@@ -105,6 +108,9 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
     `;
     await this.sqlClient`CREATE INDEX IF NOT EXISTS participants_event_id_idx ON participants (event_id)`;
     await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS participants_event_email_lower_unique ON participants (event_id, LOWER(email))`;
+    await this.sqlClient`ALTER TABLE participants ADD COLUMN IF NOT EXISTS confirm_token TEXT`;
+    await this.sqlClient`ALTER TABLE participants ADD COLUMN IF NOT EXISTS confirmed_at TIMESTAMPTZ`;
+    await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS participants_confirm_token_unique ON participants (confirm_token)`;
 
     await this.sqlClient`
       CREATE TABLE IF NOT EXISTS assignments (
@@ -187,15 +193,84 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
 
   async addParticipant(input: AddParticipantInput): Promise<ParticipantRecord> {
     await this.ensureSchema();
+    const token = randomBytes(20).toString("hex");
     const [row] = await this.db
       .insert(participants)
       .values({
         eventId: input.eventId,
         name: input.name,
         email: input.email.toLowerCase(),
+        confirmToken: token,
       })
       .returning();
     return toParticipantRecord(row);
+  }
+
+  async ensureParticipantConfirmToken(participantId: number): Promise<string> {
+    await this.ensureSchema();
+    const [existing] = await this.db
+      .select({ confirmToken: participants.confirmToken })
+      .from(participants)
+      .where(eq(participants.id, participantId))
+      .limit(1);
+
+    if (existing?.confirmToken) {
+      return existing.confirmToken;
+    }
+
+    const token = randomBytes(20).toString("hex");
+    await this.db
+      .update(participants)
+      .set({ confirmToken: token })
+      .where(eq(participants.id, participantId));
+    return token;
+  }
+
+  async findParticipantByConfirmToken(
+    token: string
+  ): Promise<{ participant: ParticipantRecord; event: EventRecord } | null> {
+    await this.ensureSchema();
+    const [pRow] = await this.db
+      .select()
+      .from(participants)
+      .where(eq(participants.confirmToken, token))
+      .limit(1);
+    if (!pRow) return null;
+
+    const [eRow] = await this.db
+      .select()
+      .from(events)
+      .where(eq(events.id, pRow.eventId))
+      .limit(1);
+    if (!eRow) return null;
+
+    return {
+      participant: toParticipantRecord(pRow),
+      event: toEventRecord(eRow),
+    };
+  }
+
+  async confirmParticipantByToken(
+    token: string
+  ): Promise<{ participant: ParticipantRecord; event: EventRecord } | null> {
+    await this.ensureSchema();
+    const found = await this.findParticipantByConfirmToken(token);
+    if (!found) return null;
+
+    if (found.participant.confirmedAt) {
+      return found;
+    }
+
+    const [updated] = await this.db
+      .update(participants)
+      .set({ confirmedAt: new Date() })
+      .where(eq(participants.id, found.participant.id))
+      .returning();
+
+    return {
+      participant: toParticipantRecord(updated),
+      event: found.event,
+    };
   }
 
   async removeParticipant(

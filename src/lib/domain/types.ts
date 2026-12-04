@@ -34,6 +34,8 @@ export interface ParticipantRecord {
   eventId: number;
   name: string;
   email: string;
+  confirmToken: string | null;
+  confirmedAt: string | null;
   emailStatus: EmailStatus;
   emailError: string | null;
   emailSentAt: string | null;
@@ -67,6 +69,12 @@ export interface PublicRevealedPair {
   receiverName: string;
 }
 
+export interface PublicParticipantStatus {
+  name: string;
+  confirmed: boolean;
+  confirmedAt: string | null;
+}
+
 export interface LiveRoomSnapshot {
   event: {
     code: string;
@@ -80,10 +88,12 @@ export interface LiveRoomSnapshot {
     revealPhase: RevealPhase;
     revealAt: string | null;
     totalParticipants: number;
+    confirmedCount: number;
   };
   serverNow: string;
   isOrganizer: boolean;
   participantNames: string[];
+  participantStatuses: PublicParticipantStatus[];
   currentCard: {
     revealOrder: number;
     receiverName: string;
