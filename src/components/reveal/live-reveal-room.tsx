@@ -790,73 +790,125 @@ export function LiveRevealRoom({ code }: { code: string }) {
 
             {/* SUMMARY STATE */}
             {event.status !== "DRAFT" && displayPhase === "SUMMARY" && (
-              <div className="animate-editorial-scale mx-auto max-w-4xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-ink-900 shadow-2xl">
-                <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 sm:px-10 sm:py-11">
+              <div className="animate-editorial-scale mx-auto max-w-4xl overflow-hidden rounded-[2rem] border-2 border-gold-500 bg-cream-50 text-ink-900 shadow-2xl">
+                {/* Top Festive Candy-Stripe Trim */}
+                <div aria-hidden="true" className="flex h-2.5 w-full overflow-hidden">
+                  {Array.from({ length: 18 }).map((_, idx) => {
+                    const mod = idx % 4;
+                    const bg =
+                      mod === 0
+                        ? "bg-crimson-600"
+                        : mod === 1
+                          ? "bg-cream-50"
+                          : mod === 2
+                            ? "bg-pine-800"
+                            : "bg-cream-50";
+                    return <span key={idx} className={`h-full flex-1 -skew-x-24 ${bg}`} />;
+                  })}
+                </div>
+
+                <div className="relative px-5 py-7 sm:px-9 sm:py-9">
                   <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
                   <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
                   <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
                   <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
 
+                  {/* Celebratory Header */}
                   <div className="text-center">
-                    <ChristmasWreath className="mx-auto h-16 w-16" />
-                    <p className="font-script mt-2 text-3xl text-crimson-600 sm:text-4xl">
-                      ¡Feliz Navidad!
-                    </p>
-                    <h2 className="mt-1 font-display text-3xl font-extrabold text-pine-900 sm:text-4xl">
-                      Todos los secretos revelados
-                    </h2>
-                    <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-gold-500 bg-gold-100 px-4 py-1 text-[11px] font-extrabold tracking-[0.16em] text-pine-900 uppercase">
-                      <ChristmasStar className="h-3 w-3 text-crimson-600" />
+                    <div className="inline-flex items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-4 py-1 text-[10px] font-extrabold tracking-[0.2em] text-cream-50 uppercase shadow-xs">
+                      <ChristmasStar className="h-3 w-3 text-gold-300 animate-star-twinkle" />
                       <span>
                         {event.title} · {revealedPairs.length} regalos
                       </span>
-                      <ChristmasStar className="h-3 w-3 text-crimson-600" />
+                      <ChristmasStar className="h-3 w-3 text-gold-300 animate-star-twinkle" />
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-center gap-3">
+                      <ChristmasWreath className="h-12 w-12 shrink-0 sm:h-14 sm:w-14" />
+                      <div className="text-left">
+                        <p className="font-script text-3xl leading-none text-crimson-600 sm:text-4xl">
+                          ¡Feliz Navidad!
+                        </p>
+                        <h2 className="mt-0.5 font-display text-2xl leading-tight font-extrabold text-pine-900 sm:text-4xl">
+                          Todos los secretos revelados
+                        </h2>
+                      </div>
                     </div>
                   </div>
 
                   <div className="my-6 flex items-center justify-center gap-3">
-                    <span className="h-0.5 w-14 rounded-full bg-gold-500" />
+                    <span className="h-0.5 w-16 rounded-full bg-gold-500" />
                     <HollySprig className="h-7 w-18" />
-                    <span className="h-0.5 w-14 rounded-full bg-gold-500" />
+                    <span className="h-0.5 w-16 rounded-full bg-gold-500" />
                   </div>
 
-                  {/* Balanced centered flex grid so odd participant counts never leave a blank hole */}
+                  {/* Balanced Centered Christmas Gift-Tag Cards (3-up on desktop, centered for any count) */}
                   <div className="flex flex-wrap justify-center gap-4">
                     {revealedPairs.map((pair, idx) => (
                       <div
                         key={pair.revealOrder}
                         style={{ animationDelay: `${idx * 75}ms` }}
-                        className="animate-editorial-up flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-gold-500/70 bg-cream-100 px-5 py-4 shadow-xs transition-colors hover:border-gold-500 hover:bg-gold-100/60 sm:w-[calc(50%-0.5rem)]"
+                        className="animate-editorial-up flex w-full flex-col overflow-hidden rounded-2xl border-2 border-gold-500/80 bg-cream-100 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.75rem)]"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold-500 bg-pine-900 font-display text-xs font-extrabold text-gold-300">
-                            {idx + 1}
+                        {/* Gift-Tag Header Strip */}
+                        <div className="flex items-center justify-between border-b border-gold-500/60 bg-pine-900 px-4 py-2 text-cream-50">
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold tracking-[0.18em] text-gold-300 uppercase">
+                            <ChristmasStar className="h-3 w-3 text-gold-300" />
+                            <span>Regalo #{idx + 1}</span>
                           </span>
-                          <span className="truncate font-display text-lg font-extrabold text-pine-900 sm:text-xl">
-                            {pair.giverName}
-                          </span>
+                          <GiftBoxIllustration className="h-5 w-5" />
                         </div>
 
-                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gold-500/70 bg-cream-50 px-3 py-1 text-[10px] font-extrabold tracking-wider text-gold-600 uppercase">
-                          <GiftBoxIllustration className="h-4 w-4" />
-                          <span>regaló a</span>
-                        </span>
+                        {/* Giver -> Receiver Body */}
+                        <div className="flex flex-1 flex-col items-center justify-center px-4 py-4 text-center">
+                          <span className="text-[10px] font-extrabold tracking-[0.16em] text-ink-600 uppercase">
+                            De parte de
+                          </span>
+                          <p className="mt-0.5 max-w-full truncate font-display text-2xl font-extrabold text-pine-900">
+                            {pair.giverName}
+                          </p>
 
-                        <span className="truncate text-right font-display text-lg font-extrabold text-crimson-600 sm:text-xl">
-                          {pair.receiverName}
-                        </span>
+                          <div className="my-2.5 flex w-full items-center justify-center gap-2">
+                            <span className="h-px flex-1 bg-gold-500/50" />
+                            <span className="rounded-full border border-gold-500/80 bg-gold-100 px-2.5 py-0.5 text-[9px] font-extrabold tracking-[0.16em] text-gold-600 uppercase">
+                              le regaló a
+                            </span>
+                            <span className="h-px flex-1 bg-gold-500/50" />
+                          </div>
+
+                          <p className="max-w-full truncate font-display text-2xl font-extrabold text-crimson-600">
+                            {pair.receiverName}
+                          </p>
+                        </div>
                       </div>
                     ))}
                   </div>
 
+                  {/* Celebratory Closing Banner */}
                   <div className="mt-7 text-center">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-gold-500 bg-pine-950 px-5 py-2 text-xs font-bold tracking-wider text-gold-300 uppercase">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-gold-500 bg-pine-950 px-5 py-2.5 text-xs font-bold tracking-wider text-gold-300 uppercase shadow-xs">
                       <ChristmasStar className="h-3.5 w-3.5 text-gold-300 animate-star-twinkle" />
                       <span>
-                        Todos los sobres abiertos · ¡A disfrutar los regalos!
+                        ¡Todos los sobres abiertos! Que disfruten sus regalos
                       </span>
                     </div>
                   </div>
+                </div>
+
+                {/* Bottom Festive Candy-Stripe Trim */}
+                <div aria-hidden="true" className="flex h-2.5 w-full overflow-hidden">
+                  {Array.from({ length: 18 }).map((_, idx) => {
+                    const mod = idx % 4;
+                    const bg =
+                      mod === 0
+                        ? "bg-crimson-600"
+                        : mod === 1
+                          ? "bg-cream-50"
+                          : mod === 2
+                            ? "bg-pine-800"
+                            : "bg-cream-50";
+                    return <span key={idx} className={`h-full flex-1 -skew-x-24 ${bg}`} />;
+                  })}
                 </div>
               </div>
             )}
