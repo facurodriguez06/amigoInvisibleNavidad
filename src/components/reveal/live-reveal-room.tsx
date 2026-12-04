@@ -289,9 +289,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
         if (snapshot.event.status === "DRAFT") return;
         e.preventDefault();
         if (phase === "LOBBY") {
-          if (countdownArrived) {
-            void sendRevealAction("START");
-          }
+          void sendRevealAction("START");
         } else if (phase === "MYSTERY") {
           void sendRevealAction("REVEAL_CURRENT");
         } else if (effectiveRevealed) {
@@ -734,24 +732,12 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     <div className="mt-8 flex flex-col items-center gap-3">
                       <button
                         type="button"
-                        disabled={busyAction || !countdownArrived}
+                        disabled={busyAction}
                         onClick={() => void sendRevealAction("START")}
-                        className={`btn-letterpress inline-flex items-center gap-2.5 rounded-full border px-8 py-4 text-sm font-bold tracking-wider uppercase ${
-                          countdownArrived
-                            ? "cursor-pointer border-crimson-700 bg-crimson-600 text-cream-50 hover:bg-crimson-500 disabled:opacity-60"
-                            : "cursor-not-allowed border-cream-300 bg-cream-200 text-ink-600"
-                        }`}
+                        className="btn-letterpress inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-crimson-700 bg-crimson-600 px-8 py-4 text-sm font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-60"
                       >
-                        {countdownArrived ? (
-                          <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
-                        ) : (
-                          <UiIcon name="lock" className="h-4 w-4 text-ink-600" />
-                        )}
-                        <span>
-                          {countdownArrived
-                            ? "Comenzar la revelación"
-                            : "Disponible cuando llegue a cero"}
-                        </span>
+                        <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
+                        <span>Comenzar la revelación</span>
                       </button>
                       {actionError && (
                         <p className="text-xs font-semibold text-crimson-600">
@@ -761,7 +747,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
                       <p className="text-xs text-ink-600">
                         {countdownArrived
                           ? "Tip: dale Play a la música navideña arriba y muestra el QR para conectar todos los celulares."
-                          : "El juego está bloqueado hasta que el cronómetro termine. Si necesitas cambiar la hora de inicio, puedes ajustarla en Admin."}
+                          : "El cronómetro sigue corriendo para todos, pero como anfitrión puedes iniciar cuando quieras."}
                       </p>
                     </div>
                   ) : (
@@ -1034,28 +1020,15 @@ export function LiveRevealRoom({ code }: { code: string }) {
                 {displayPhase === "LOBBY" && (
                   <button
                     type="button"
-                    disabled={busyAction || !countdownArrived}
+                    disabled={busyAction}
                     onClick={() => void sendRevealAction("START")}
-                    className={`btn-letterpress group inline-flex items-center gap-2 rounded-full border px-7 py-3 text-xs font-bold tracking-wider uppercase ${
-                      countdownArrived
-                        ? "cursor-pointer border-gold-500 bg-crimson-600 text-cream-50 hover:bg-crimson-500 disabled:opacity-50"
-                        : "cursor-not-allowed border-cream-50/20 bg-pine-900 text-cream-200/60"
-                    }`}
+                    className="btn-letterpress group inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-crimson-600 px-7 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-50"
                   >
-                    {!countdownArrived && (
-                      <UiIcon name="lock" className="h-3.5 w-3.5" />
-                    )}
-                    <span>
-                      {countdownArrived
-                        ? "Empezar revelación"
-                        : "Esperando al cronómetro"}
-                    </span>
-                    {countdownArrived && (
-                      <UiIcon
-                        name="arrowRight"
-                        className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
-                      />
-                    )}
+                    <span>Empezar revelación</span>
+                    <UiIcon
+                      name="arrowRight"
+                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    />
                   </button>
                 )}
 

@@ -5,7 +5,6 @@ import { getRepository } from "@/lib/db";
 import { normalizeRoomCode } from "@/lib/domain/code";
 import { pickAlternateDare, pickDaresForAssignments } from "@/lib/domain/dares";
 import { buildLiveRoomSnapshot } from "@/lib/domain/live-room";
-import { isCountdownComplete } from "@/lib/domain/schedule";
 
 const COUNTDOWN_DURATION_MS = 2000;
 
@@ -117,15 +116,6 @@ export async function POST(
 
     switch (action) {
       case "START": {
-        if (!isCountdownComplete(event.startsAt, event.eventDate)) {
-          return NextResponse.json(
-            {
-              error:
-                "Todavía falta para el inicio. La revelación se habilita cuando el cronómetro llegue a cero.",
-            },
-            { status: 409 }
-          );
-        }
         nextStatus = "REVEALING";
         nextIndex = 0;
         nextPhase = "MYSTERY";
