@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Great_Vibes, Nunito } from "next/font/google";
 import "./globals.css";
 
@@ -23,6 +23,13 @@ const nunito = Nunito({
   variable: "--font-nunito",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#133B2D",
+};
 
 export const metadata: Metadata = {
   title: "Nochebuena — Amigo Invisible de Navidad",

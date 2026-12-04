@@ -108,16 +108,16 @@ export function ChristmasCountdown({
         <ChristmasStar className="h-3 w-3 text-crimson-500" />
       </div>
 
-      <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
+      <div className="mt-3 grid grid-cols-4 gap-1.5 sm:gap-3">
         {cells.map((cell) => (
           <div
             key={cell.label}
-            className="rounded-xl border border-gold-500/50 bg-pine-900 px-2 py-2.5 text-center"
+            className="rounded-xl border border-gold-500/50 bg-pine-900 px-1 py-2.5 text-center sm:px-2"
           >
-            <p className="font-display text-2xl leading-none font-extrabold text-cream-50 tabular-nums sm:text-3xl">
+            <p className="font-display text-xl leading-none font-extrabold text-cream-50 tabular-nums sm:text-3xl">
               {cell.value}
             </p>
-            <p className="mt-1 text-[10px] font-bold tracking-wider text-gold-300 uppercase">
+            <p className="mt-1 text-[9px] font-bold tracking-normal text-gold-300 uppercase sm:text-[10px] sm:tracking-wider">
               {cell.label}
             </p>
           </div>
