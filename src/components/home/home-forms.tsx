@@ -19,7 +19,6 @@ export function HomeForms() {
 
   // Create event state
   const [title, setTitle] = useState("");
-  const [budget, setBudget] = useState("");
   const [eventDate, setEventDate] = useState("24 de diciembre");
   const [notes, setNotes] = useState("");
   const [pin, setPin] = useState("");
@@ -41,7 +40,6 @@ export function HomeForms() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          budget,
           eventDate,
           notes,
           pin,
@@ -124,42 +122,22 @@ export function HomeForms() {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="event-budget"
-                  className="block text-xs font-semibold tracking-wide text-pine-900 uppercase"
-                >
-                  Presupuesto sugerido
-                </label>
-                <input
-                  id="event-budget"
-                  type="text"
-                  maxLength={60}
-                  value={budget}
-                  onChange={(e) => setBudget(e.target.value)}
-                  placeholder="Ej. $30.000"
-                  className="input-editorial mt-2 w-full rounded-xl border border-cream-300 bg-cream-100 px-4 py-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-pine-800 focus:bg-cream-50 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="event-date"
-                  className="block text-xs font-semibold tracking-wide text-pine-900 uppercase"
-                >
-                  Fecha del intercambio
-                </label>
-                <input
-                  id="event-date"
-                  type="text"
-                  maxLength={60}
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  placeholder="Ej. 24 de diciembre, 23:30"
-                  className="input-editorial mt-2 w-full rounded-xl border border-cream-300 bg-cream-100 px-4 py-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-pine-800 focus:bg-cream-50 focus:outline-none"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="event-date"
+                className="block text-xs font-semibold tracking-wide text-pine-900 uppercase"
+              >
+                Fecha del intercambio
+              </label>
+              <input
+                id="event-date"
+                type="text"
+                maxLength={60}
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                placeholder="Ej. 24 de diciembre, 23:30"
+                className="input-editorial mt-2 w-full rounded-xl border border-cream-300 bg-cream-100 px-4 py-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-pine-800 focus:bg-cream-50 focus:outline-none"
+              />
             </div>
 
             <div>
