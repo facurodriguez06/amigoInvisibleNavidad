@@ -1,0 +1,292 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { DareItem } from "@/lib/domain/dares";
+import type {
+  AssignmentRecord,
+  AssignmentWithParticipants,
+  EmailStatus,
+  EventRecord,
+  ParticipantRecord,
+} from "@/lib/domain/types";
+import type {
+  AddParticipantInput,
+  CreateEventInput,
+  DrawPairWithDare,
+  SecretSantaRepository,
+  UpdateRevealStateInput,
+} from "./repository";
+
+interface LocalStoreData {
+  nextEventId: number;
+  nextParticipantId: number;
+  nextAssignmentId: number;
+  events: EventRecord[];
+  participants: ParticipantRecord[];
+  assignments: AssignmentRecord[];
+}
+
+const DEFAULT_STORE: LocalStoreData = {
+  nextEventId: 1,
+  nextParticipantId: 1,
+  nextAssignmentId: 1,
+  events: [],
+  participants: [],
+  assignments: [],
+};
+
+export class LocalFileSecretSantaRepository implements SecretSantaRepository {
+  private readonly filePath: string;
+
+  constructor(customPath?: string) {
+    this.filePath =
+      customPath ??
+      path.join(process.cwd(), ".local-data", "store.json");
+  }
+
+  private readStore(): LocalStoreData {
+    try {
+      const raw = readFileSync(this.filePath, "utf8");
+      return JSON.parse(raw) as LocalStoreData;
+    } catch {
+      return structuredClone(DEFAULT_STORE);
+    }
+  }
+
+  private writeStore(data: LocalStoreData): void {
+    mkdirSync(path.dirname(this.filePath), { recursive: true });
+    writeFileSync(this.filePath, JSON.stringify(data, null, 2), "utf8");
+  }
+
+  async createEvent(input: CreateEventInput): Promise<EventRecord> {
+    const store = this.readStore();
+    if (store.events.some((e) => e.code === input.code)) {
+      throw new Error("DUPLICATE_CODE");
+    }
+
+    const record: EventRecord = {
+      id: store.nextEventId++,
+      code: input.code,
+      title: input.title,
+      budget: input.budget,
+      eventDate: input.eventDate,
+      notes: input.notes,
+      organizerPinHash: input.organizerPinHash,
+      daresEnabled: input.daresEnabled ?? true,
+      customDares: [],
+      status: "DRAFT",
+      currentStepIndex: -1,
+      revealPhase: "LOBBY",
+      revealAt: null,
+      createdAt: new Date().toISOString(),
+      drawnAt: null,
+    };
+
+    store.events.push(record);
+    this.writeStore(store);
+    return record;
+  }
+
+  async findEventByCode(code: string): Promise<EventRecord | null> {
+    const store = this.readStore();
+    const found = store.events.find((e) => e.code === code);
+    if (!found) return null;
+    return {
+      ...found,
+      daresEnabled: found.daresEnabled ?? true,
+      customDares: Array.isArray(found.customDares) ? found.customDares : [],
+    };
+  }
+
+  async updateEventDareSettings(
+    eventId: number,
+    daresEnabled: boolean,
+    customDares: string[]
+  ): Promise<EventRecord> {
+    const store = this.readStore();
+    const event = store.events.find((e) => e.id === eventId);
+    if (!event) {
+      throw new Error("EVENT_NOT_FOUND");
+    }
+    event.daresEnabled = daresEnabled;
+    event.customDares = customDares;
+    this.writeStore(store);
+    return event;
+  }
+
+  async listParticipants(eventId: number): Promise<ParticipantRecord[]> {
+    const store = this.readStore();
+    return store.participants
+      .filter((p) => p.eventId === eventId)
+      .sort((a, b) => a.id - b.id);
+  }
+
+  async addParticipant(input: AddParticipantInput): Promise<ParticipantRecord> {
+    const store = this.readStore();
+    const normalizedEmail = input.email.toLowerCase();
+    const exists = store.participants.some(
+      (p) =>
+        p.eventId === input.eventId &&
+        p.email.toLowerCase() === normalizedEmail
+    );
+    if (exists) {
+      const duplicateErr = new Error("DUPLICATE_EMAIL");
+      (duplicateErr as Error & { code?: string }).code = "23505";
+      throw duplicateErr;
+    }
+
+    const record: ParticipantRecord = {
+      id: store.nextParticipantId++,
+      eventId: input.eventId,
+      name: input.name,
+      email: normalizedEmail,
+      emailStatus: "PENDING",
+      emailError: null,
+      emailSentAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    store.participants.push(record);
+    this.writeStore(store);
+    return record;
+  }
+
+  async removeParticipant(
+    eventId: number,
+    participantId: number
+  ): Promise<boolean> {
+    const store = this.readStore();
+    const prevLength = store.participants.length;
+    store.participants = store.participants.filter(
+      (p) => !(p.eventId === eventId && p.id === participantId)
+    );
+    if (store.participants.length === prevLength) return false;
+    this.writeStore(store);
+    return true;
+  }
+
+  async saveDrawAssignments(
+    eventId: number,
+    pairs: readonly DrawPairWithDare[]
+  ): Promise<EventRecord> {
+    const store = this.readStore();
+    const event = store.events.find((e) => e.id === eventId);
+    if (!event) {
+      throw new Error("EVENT_NOT_FOUND");
+    }
+
+    store.assignments = store.assignments.filter((a) => a.eventId !== eventId);
+    for (const pair of pairs) {
+      store.assignments.push({
+        id: store.nextAssignmentId++,
+        eventId,
+        giverId: pair.giverId,
+        receiverId: pair.receiverId,
+        revealOrder: pair.revealOrder,
+        dareCategory: pair.dare.category,
+        dareText: pair.dare.text,
+        revealedAt: null,
+      });
+    }
+
+    event.status = "DRAWN";
+    event.revealPhase = "LOBBY";
+    event.currentStepIndex = -1;
+    event.revealAt = null;
+    event.drawnAt = new Date().toISOString();
+
+    this.writeStore(store);
+    return event;
+  }
+
+  async updateAssignmentDare(
+    eventId: number,
+    revealOrder: number,
+    dare: DareItem
+  ): Promise<void> {
+    const store = this.readStore();
+    const target = store.assignments.find(
+      (a) => a.eventId === eventId && a.revealOrder === revealOrder
+    );
+    if (!target) return;
+    target.dareCategory = dare.category;
+    target.dareText = dare.text;
+    this.writeStore(store);
+  }
+
+  async listAssignmentsWithParticipants(
+    eventId: number
+  ): Promise<AssignmentWithParticipants[]> {
+    const store = this.readStore();
+    const eventParticipants = store.participants.filter(
+      (p) => p.eventId === eventId
+    );
+    const byId = new Map(eventParticipants.map((p) => [p.id, p]));
+
+    return store.assignments
+      .filter((a) => a.eventId === eventId)
+      .sort((a, b) => a.revealOrder - b.revealOrder)
+      .map((a) => {
+        const giver = byId.get(a.giverId);
+        const receiver = byId.get(a.receiverId);
+        if (!giver || !receiver) {
+          throw new Error("Assignment references missing participant.");
+        }
+        return {
+          id: a.id,
+          revealOrder: a.revealOrder,
+          dareCategory: a.dareCategory ?? null,
+          dareText: a.dareText ?? null,
+          revealedAt: a.revealedAt,
+          giver: { id: giver.id, name: giver.name, email: giver.email },
+          receiver: {
+            id: receiver.id,
+            name: receiver.name,
+            email: receiver.email,
+          },
+        };
+      });
+  }
+
+  async updateParticipantEmailStatus(
+    participantId: number,
+    status: EmailStatus,
+    errorMessage: string | null
+  ): Promise<void> {
+    const store = this.readStore();
+    const target = store.participants.find((p) => p.id === participantId);
+    if (!target) return;
+    target.emailStatus = status;
+    target.emailError = errorMessage;
+    target.emailSentAt =
+      status === "SENT" || status === "SIMULATED"
+        ? new Date().toISOString()
+        : null;
+    this.writeStore(store);
+  }
+
+  async updateRevealState(input: UpdateRevealStateInput): Promise<EventRecord> {
+    const store = this.readStore();
+    const event = store.events.find((e) => e.id === input.eventId);
+    if (!event) {
+      throw new Error("EVENT_NOT_FOUND");
+    }
+
+    event.status = input.status;
+    event.currentStepIndex = input.currentStepIndex;
+    event.revealPhase = input.revealPhase;
+    event.revealAt = input.revealAt ? input.revealAt.toISOString() : null;
+
+    if (typeof input.markRevealedOrder === "number") {
+      const assignment = store.assignments.find(
+        (a) =>
+          a.eventId === input.eventId &&
+          a.revealOrder === input.markRevealedOrder
+      );
+      if (assignment) {
+        assignment.revealedAt = new Date().toISOString();
+      }
+    }
+
+    this.writeStore(store);
+    return event;
+  }
+}

@@ -1,0 +1,363 @@
+import { neon } from "@neondatabase/serverless";
+import { and, asc, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/neon-http";
+import type { DareCategory, DareItem } from "@/lib/domain/dares";
+import type {
+  AssignmentWithParticipants,
+  EmailStatus,
+  EventRecord,
+  EventStatus,
+  ParticipantRecord,
+  RevealPhase,
+} from "@/lib/domain/types";
+import type {
+  AddParticipantInput,
+  CreateEventInput,
+  DrawPairWithDare,
+  SecretSantaRepository,
+  UpdateRevealStateInput,
+} from "./repository";
+import { assignments, events, participants } from "./schema";
+
+let schemaEnsured = false;
+
+function toEventRecord(row: typeof events.$inferSelect): EventRecord {
+  return {
+    id: row.id,
+    code: row.code,
+    title: row.title,
+    budget: row.budget,
+    eventDate: row.eventDate,
+    notes: row.notes,
+    organizerPinHash: row.organizerPinHash,
+    daresEnabled: row.daresEnabled,
+    customDares: Array.isArray(row.customDares) ? row.customDares : [],
+    status: row.status as EventStatus,
+    currentStepIndex: row.currentStepIndex,
+    revealPhase: row.revealPhase as RevealPhase,
+    revealAt: row.revealAt ? row.revealAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    drawnAt: row.drawnAt ? row.drawnAt.toISOString() : null,
+  };
+}
+
+function toParticipantRecord(
+  row: typeof participants.$inferSelect
+): ParticipantRecord {
+  return {
+    id: row.id,
+    eventId: row.eventId,
+    name: row.name,
+    email: row.email,
+    emailStatus: row.emailStatus as EmailStatus,
+    emailError: row.emailError,
+    emailSentAt: row.emailSentAt ? row.emailSentAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export class NeonSecretSantaRepository implements SecretSantaRepository {
+  private readonly sqlClient;
+  private readonly db;
+
+  constructor(databaseUrl: string) {
+    this.sqlClient = neon(databaseUrl);
+    this.db = drizzle(this.sqlClient);
+  }
+
+  private async ensureSchema(): Promise<void> {
+    if (schemaEnsured) return;
+
+    await this.sqlClient`
+      CREATE TABLE IF NOT EXISTS events (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        code TEXT NOT NULL,
+        title TEXT NOT NULL,
+        budget TEXT,
+        event_date TEXT,
+        notes TEXT,
+        organizer_pin_hash TEXT NOT NULL,
+        dares_enabled BOOLEAN NOT NULL DEFAULT true,
+        custom_dares JSONB NOT NULL DEFAULT '[]'::jsonb,
+        status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'DRAWN', 'REVEALING', 'FINISHED')),
+        current_step_index INTEGER NOT NULL DEFAULT -1,
+        reveal_phase TEXT NOT NULL DEFAULT 'LOBBY' CHECK (reveal_phase IN ('LOBBY', 'MYSTERY', 'COUNTDOWN', 'REVEALED', 'SUMMARY')),
+        reveal_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        drawn_at TIMESTAMPTZ
+      )
+    `;
+    await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS dares_enabled BOOLEAN NOT NULL DEFAULT true`;
+    await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS custom_dares JSONB NOT NULL DEFAULT '[]'::jsonb`;
+    await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS events_code_unique ON events (code)`;
+
+    await this.sqlClient`
+      CREATE TABLE IF NOT EXISTS participants (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        email_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (email_status IN ('PENDING', 'SENT', 'FAILED', 'SIMULATED')),
+        email_error TEXT,
+        email_sent_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `;
+    await this.sqlClient`CREATE INDEX IF NOT EXISTS participants_event_id_idx ON participants (event_id)`;
+    await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS participants_event_email_lower_unique ON participants (event_id, LOWER(email))`;
+
+    await this.sqlClient`
+      CREATE TABLE IF NOT EXISTS assignments (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        giver_id BIGINT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+        receiver_id BIGINT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+        reveal_order INTEGER NOT NULL,
+        dare_category TEXT,
+        dare_text TEXT,
+        revealed_at TIMESTAMPTZ,
+        CHECK (giver_id <> receiver_id)
+      )
+    `;
+    await this.sqlClient`ALTER TABLE assignments ADD COLUMN IF NOT EXISTS dare_category TEXT`;
+    await this.sqlClient`ALTER TABLE assignments ADD COLUMN IF NOT EXISTS dare_text TEXT`;
+    await this.sqlClient`CREATE INDEX IF NOT EXISTS assignments_event_id_idx ON assignments (event_id)`;
+    await this.sqlClient`CREATE INDEX IF NOT EXISTS assignments_giver_id_idx ON assignments (giver_id)`;
+    await this.sqlClient`CREATE INDEX IF NOT EXISTS assignments_receiver_id_idx ON assignments (receiver_id)`;
+    await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS assignments_event_giver_unique ON assignments (event_id, giver_id)`;
+    await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS assignments_event_receiver_unique ON assignments (event_id, receiver_id)`;
+    await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS assignments_event_order_unique ON assignments (event_id, reveal_order)`;
+
+    schemaEnsured = true;
+  }
+
+  async createEvent(input: CreateEventInput): Promise<EventRecord> {
+    await this.ensureSchema();
+    const [row] = await this.db
+      .insert(events)
+      .values({
+        code: input.code,
+        title: input.title,
+        budget: input.budget,
+        eventDate: input.eventDate,
+        notes: input.notes,
+        organizerPinHash: input.organizerPinHash,
+        daresEnabled: input.daresEnabled ?? true,
+      })
+      .returning();
+    return toEventRecord(row);
+  }
+
+  async findEventByCode(code: string): Promise<EventRecord | null> {
+    await this.ensureSchema();
+    const [row] = await this.db
+      .select()
+      .from(events)
+      .where(eq(events.code, code))
+      .limit(1);
+    return row ? toEventRecord(row) : null;
+  }
+
+  async updateEventDareSettings(
+    eventId: number,
+    daresEnabled: boolean,
+    customDares: string[]
+  ): Promise<EventRecord> {
+    await this.ensureSchema();
+    const [row] = await this.db
+      .update(events)
+      .set({
+        daresEnabled,
+        customDares,
+      })
+      .where(eq(events.id, eventId))
+      .returning();
+    return toEventRecord(row);
+  }
+
+  async listParticipants(eventId: number): Promise<ParticipantRecord[]> {
+    await this.ensureSchema();
+    const rows = await this.db
+      .select()
+      .from(participants)
+      .where(eq(participants.eventId, eventId))
+      .orderBy(asc(participants.createdAt), asc(participants.id));
+    return rows.map(toParticipantRecord);
+  }
+
+  async addParticipant(input: AddParticipantInput): Promise<ParticipantRecord> {
+    await this.ensureSchema();
+    const [row] = await this.db
+      .insert(participants)
+      .values({
+        eventId: input.eventId,
+        name: input.name,
+        email: input.email.toLowerCase(),
+      })
+      .returning();
+    return toParticipantRecord(row);
+  }
+
+  async removeParticipant(
+    eventId: number,
+    participantId: number
+  ): Promise<boolean> {
+    await this.ensureSchema();
+    const deleted = await this.db
+      .delete(participants)
+      .where(
+        and(
+          eq(participants.eventId, eventId),
+          eq(participants.id, participantId)
+        )
+      )
+      .returning({ id: participants.id });
+    return deleted.length > 0;
+  }
+
+  async saveDrawAssignments(
+    eventId: number,
+    pairs: readonly DrawPairWithDare[]
+  ): Promise<EventRecord> {
+    await this.ensureSchema();
+
+    const now = new Date();
+    const batchResults = await this.db.batch([
+      this.db.delete(assignments).where(eq(assignments.eventId, eventId)),
+      this.db.insert(assignments).values(
+        pairs.map((pair) => ({
+          eventId,
+          giverId: pair.giverId,
+          receiverId: pair.receiverId,
+          revealOrder: pair.revealOrder,
+          dareCategory: pair.dare.category,
+          dareText: pair.dare.text,
+        }))
+      ),
+      this.db
+        .update(events)
+        .set({
+          status: "DRAWN",
+          revealPhase: "LOBBY",
+          currentStepIndex: -1,
+          revealAt: null,
+          drawnAt: now,
+        })
+        .where(eq(events.id, eventId))
+        .returning(),
+    ]);
+
+    const updatedRows = batchResults[2];
+    return toEventRecord(updatedRows[0]);
+  }
+
+  async updateAssignmentDare(
+    eventId: number,
+    revealOrder: number,
+    dare: DareItem
+  ): Promise<void> {
+    await this.ensureSchema();
+    await this.db
+      .update(assignments)
+      .set({
+        dareCategory: dare.category,
+        dareText: dare.text,
+      })
+      .where(
+        and(
+          eq(assignments.eventId, eventId),
+          eq(assignments.revealOrder, revealOrder)
+        )
+      );
+  }
+
+  async listAssignmentsWithParticipants(
+    eventId: number
+  ): Promise<AssignmentWithParticipants[]> {
+    await this.ensureSchema();
+    const [allParticipants, allAssignments] = await Promise.all([
+      this.listParticipants(eventId),
+      this.db
+        .select()
+        .from(assignments)
+        .where(eq(assignments.eventId, eventId))
+        .orderBy(asc(assignments.revealOrder)),
+    ]);
+
+    const participantById = new Map(allParticipants.map((p) => [p.id, p]));
+
+    return allAssignments.map((row) => {
+      const giver = participantById.get(row.giverId);
+      const receiver = participantById.get(row.receiverId);
+      if (!giver || !receiver) {
+        throw new Error("Assignment references missing participant.");
+      }
+      return {
+        id: row.id,
+        revealOrder: row.revealOrder,
+        dareCategory: (row.dareCategory as DareCategory | null) ?? null,
+        dareText: row.dareText ?? null,
+        revealedAt: row.revealedAt ? row.revealedAt.toISOString() : null,
+        giver: { id: giver.id, name: giver.name, email: giver.email },
+        receiver: {
+          id: receiver.id,
+          name: receiver.name,
+          email: receiver.email,
+        },
+      };
+    });
+  }
+
+  async updateParticipantEmailStatus(
+    participantId: number,
+    status: EmailStatus,
+    errorMessage: string | null
+  ): Promise<void> {
+    await this.ensureSchema();
+    await this.db
+      .update(participants)
+      .set({
+        emailStatus: status,
+        emailError: errorMessage,
+        emailSentAt:
+          status === "SENT" || status === "SIMULATED" ? new Date() : null,
+      })
+      .where(eq(participants.id, participantId));
+  }
+
+  async updateRevealState(input: UpdateRevealStateInput): Promise<EventRecord> {
+    await this.ensureSchema();
+
+    const queries = [
+      this.db
+        .update(events)
+        .set({
+          status: input.status,
+          currentStepIndex: input.currentStepIndex,
+          revealPhase: input.revealPhase,
+          revealAt: input.revealAt,
+        })
+        .where(eq(events.id, input.eventId))
+        .returning(),
+    ] as const;
+
+    if (typeof input.markRevealedOrder === "number") {
+      const [updatedRows] = await this.db.batch([
+        queries[0],
+        this.db
+          .update(assignments)
+          .set({ revealedAt: new Date() })
+          .where(
+            and(
+              eq(assignments.eventId, input.eventId),
+              eq(assignments.revealOrder, input.markRevealedOrder)
+            )
+          ),
+      ]);
+      return toEventRecord(updatedRows[0]);
+    }
+
+    const [updated] = await queries[0];
+    return toEventRecord(updated);
+  }
+}

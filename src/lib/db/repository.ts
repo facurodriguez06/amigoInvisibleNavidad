@@ -1,0 +1,70 @@
+import type { DareItem } from "@/lib/domain/dares";
+import type { DrawPair } from "@/lib/domain/draw";
+import type {
+  AssignmentWithParticipants,
+  EmailStatus,
+  EventRecord,
+  EventStatus,
+  ParticipantRecord,
+  RevealPhase,
+} from "@/lib/domain/types";
+
+export interface CreateEventInput {
+  code: string;
+  title: string;
+  budget: string | null;
+  eventDate: string | null;
+  notes: string | null;
+  organizerPinHash: string;
+  daresEnabled?: boolean;
+}
+
+export interface AddParticipantInput {
+  eventId: number;
+  name: string;
+  email: string;
+}
+
+export interface DrawPairWithDare extends DrawPair {
+  dare: DareItem;
+}
+
+export interface UpdateRevealStateInput {
+  eventId: number;
+  status: EventStatus;
+  currentStepIndex: number;
+  revealPhase: RevealPhase;
+  revealAt: Date | null;
+  markRevealedOrder?: number;
+}
+
+export interface SecretSantaRepository {
+  createEvent(input: CreateEventInput): Promise<EventRecord>;
+  findEventByCode(code: string): Promise<EventRecord | null>;
+  updateEventDareSettings(
+    eventId: number,
+    daresEnabled: boolean,
+    customDares: string[]
+  ): Promise<EventRecord>;
+  listParticipants(eventId: number): Promise<ParticipantRecord[]>;
+  addParticipant(input: AddParticipantInput): Promise<ParticipantRecord>;
+  removeParticipant(eventId: number, participantId: number): Promise<boolean>;
+  saveDrawAssignments(
+    eventId: number,
+    pairs: readonly DrawPairWithDare[]
+  ): Promise<EventRecord>;
+  updateAssignmentDare(
+    eventId: number,
+    revealOrder: number,
+    dare: DareItem
+  ): Promise<void>;
+  listAssignmentsWithParticipants(
+    eventId: number
+  ): Promise<AssignmentWithParticipants[]>;
+  updateParticipantEmailStatus(
+    participantId: number,
+    status: EmailStatus,
+    errorMessage: string | null
+  ): Promise<void>;
+  updateRevealState(input: UpdateRevealStateInput): Promise<EventRecord>;
+}

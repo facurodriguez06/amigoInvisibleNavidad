@@ -1,0 +1,982 @@
+"use client";
+
+import Link from "next/link";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CelebrationBurstCanvas,
+  FairyGarland,
+  SnowfallCanvas,
+} from "@/components/christmas/atmosphere";
+import { InteractiveBauble } from "@/components/christmas/interactive-bauble";
+import {
+  InteractiveGiftBox,
+  InteractiveHangingStar,
+  InteractiveSnowyPine,
+  InteractiveTwinkleStar,
+} from "@/components/christmas/interactive-ornaments";
+import { HolidayMusicPlayer } from "@/components/christmas/music-player";
+import {
+  ChristmasStar,
+  ChristmasTreeCrest,
+  ChristmasWreath,
+  HollySprig,
+  PineBoughCorner,
+  PineCornerOrnament,
+  UiIcon,
+  WinterPineSkyline,
+} from "@/components/christmas/ornaments";
+import { QrCard } from "@/components/christmas/qr-card";
+import { RevealEnvelope } from "@/components/christmas/reveal-envelope";
+import {
+  playCountdownTick,
+  playDareShuffleChime,
+  playRevealFanfare,
+  playSummaryChord,
+} from "@/lib/audio/holiday-chimes";
+import type { LiveRoomSnapshot, RevealAction } from "@/lib/domain/types";
+
+const POLL_INTERVAL_MS = 1000;
+
+export function LiveRevealRoom({ code }: { code: string }) {
+  const [snapshot, setSnapshot] = useState<LiveRoomSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  // Server clock alignment for exact simultaneous reveal across TV & phones
+  const serverOffsetRef = useRef<number>(0);
+  const [countdownSecondsLeft, setCountdownSecondsLeft] = useState<number | null>(
+    null
+  );
+  const [countdownCompletedForAt, setCountdownCompletedForAt] = useState<
+    string | null
+  >(null);
+
+  // Celebration burst trigger & Web Audio chimes toggle
+  const [burstKey, setBurstKey] = useState<string>("");
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const lastSoundPhaseKeyRef = useRef<string>("");
+  const lastTickNumberRef = useRef<number | null>(null);
+
+  // UI toggles (supports TV-only, QR-only, or both side-by-side)
+  const [showQrPanel, setShowQrPanel] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState(false);
+
+  const fetchSnapshot = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `/api/events/${encodeURIComponent(code)}/live`,
+        { cache: "no-store" }
+      );
+      if (response.status === 404) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      if (!response.ok) {
+        setSyncError("Reconectando con la sala...");
+        setLoading(false);
+        return;
+      }
+
+      const data = (await response.json()) as LiveRoomSnapshot;
+      const serverTime = new Date(data.serverNow).getTime();
+      serverOffsetRef.current = serverTime - Date.now();
+
+      setSnapshot(data);
+      setSyncError(null);
+      setLoading(false);
+    } catch {
+      setSyncError("Sin conexión temporalmente. Reintentando...");
+      setLoading(false);
+    }
+  }, [code]);
+
+  // Real-time 1s polling loop (pauses cleanly when tab hidden)
+  useEffect(() => {
+    let active = true;
+
+    const syncOnce = async () => {
+      try {
+        const response = await fetch(
+          `/api/events/${encodeURIComponent(code)}/live`,
+          { cache: "no-store" }
+        );
+        if (!active) return;
+        if (response.status === 404) {
+          setNotFound(true);
+          setLoading(false);
+          return;
+        }
+        if (!response.ok) {
+          setSyncError("Reconectando con la sala...");
+          setLoading(false);
+          return;
+        }
+
+        const data = (await response.json()) as LiveRoomSnapshot;
+        if (!active) return;
+        const serverTime = new Date(data.serverNow).getTime();
+        serverOffsetRef.current = serverTime - Date.now();
+        setSnapshot(data);
+        setSyncError(null);
+        setLoading(false);
+      } catch {
+        if (!active) return;
+        setSyncError("Sin conexión temporalmente. Reintentando...");
+        setLoading(false);
+      }
+    };
+
+    void syncOnce();
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncOnce();
+      }
+    }, POLL_INTERVAL_MS);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncOnce();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [code]);
+
+  // Synchronized countdown timer against server-aligned revealAt timestamp
+  const revealPhase = snapshot?.event.revealPhase;
+  const revealAt = snapshot?.event.revealAt;
+  const currentStepIndex = snapshot?.event.currentStepIndex ?? -1;
+
+  useEffect(() => {
+    if (revealPhase !== "COUNTDOWN" || !revealAt) {
+      lastTickNumberRef.current = null;
+      return;
+    }
+
+    const targetMs = new Date(revealAt).getTime();
+
+    const timer = setInterval(() => {
+      const alignedNow = Date.now() + serverOffsetRef.current;
+      const remainingMs = targetMs - alignedNow;
+
+      if (remainingMs <= 0) {
+        setCountdownSecondsLeft(0);
+        setCountdownCompletedForAt(revealAt);
+        setBurstKey(`reveal-${currentStepIndex}-${revealAt}`);
+        if (soundEnabled) {
+          playRevealFanfare();
+        }
+        clearInterval(timer);
+      } else {
+        const secs = remainingMs / 1000;
+        const whole = Math.ceil(secs);
+        if (whole !== lastTickNumberRef.current && whole <= 2) {
+          lastTickNumberRef.current = whole;
+          if (soundEnabled) {
+            playCountdownTick(whole);
+          }
+        }
+        setCountdownSecondsLeft(secs);
+      }
+    }, 50);
+
+    return () => clearInterval(timer);
+  }, [revealPhase, revealAt, currentStepIndex, soundEnabled]);
+
+  // Trigger burst + chime when entering SUMMARY
+  useEffect(() => {
+    if (!snapshot) return;
+    const phase = snapshot.event.revealPhase;
+    const step = snapshot.event.currentStepIndex;
+    const key = `${phase}-${step}`;
+
+    if (lastSoundPhaseKeyRef.current === key) return;
+    const prevKey = lastSoundPhaseKeyRef.current;
+    lastSoundPhaseKeyRef.current = key;
+
+    if (!prevKey) return;
+
+    if (phase === "SUMMARY") {
+      const t = setTimeout(() => {
+        setBurstKey(`summary-${Date.now()}`);
+        if (soundEnabled) playSummaryChord();
+      }, 60);
+      return () => clearTimeout(t);
+    }
+  }, [snapshot, soundEnabled]);
+
+  const sendRevealAction = useCallback(
+    async (action: RevealAction) => {
+      if (busyAction) return;
+      setBusyAction(true);
+      try {
+        if (action === "REROLL_DARE" && soundEnabled) {
+          playDareShuffleChime();
+        }
+        const res = await fetch(
+          `/api/events/${encodeURIComponent(code)}/reveal`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action }),
+          }
+        );
+        if (res.ok) {
+          const updated = (await res.json()) as LiveRoomSnapshot;
+          serverOffsetRef.current =
+            new Date(updated.serverNow).getTime() - Date.now();
+          setSnapshot(updated);
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [busyAction, code, soundEnabled]
+  );
+
+  // Keyboard shortcuts for TV / presentation organizer mode
+  useEffect(() => {
+    if (!snapshot?.isOrganizer) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+
+      const phase = snapshot.event.revealPhase;
+      const effectiveRevealed =
+        phase === "REVEALED" ||
+        (phase === "COUNTDOWN" &&
+          Boolean(snapshot.event.revealAt) &&
+          countdownCompletedForAt === snapshot.event.revealAt);
+
+      if (e.key === "q" || e.key === "Q") {
+        setShowQrPanel((v) => !v);
+      } else if ((e.key === "r" || e.key === "R") && phase === "MYSTERY") {
+        if (snapshot.event.daresEnabled) {
+          void sendRevealAction("REROLL_DARE");
+        }
+      } else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") {
+        if (snapshot.event.status === "DRAFT") return;
+        e.preventDefault();
+        if (phase === "LOBBY") {
+          void sendRevealAction("START");
+        } else if (phase === "MYSTERY") {
+          void sendRevealAction("REVEAL_CURRENT");
+        } else if (effectiveRevealed) {
+          void sendRevealAction("NEXT");
+        }
+      } else if (e.key === "ArrowLeft") {
+        if (phase !== "LOBBY") {
+          e.preventDefault();
+          void sendRevealAction("PREVIOUS");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [snapshot, countdownCompletedForAt, sendRevealAction]);
+
+  async function handleUnlockOrganizer(e: React.FormEvent) {
+    e.preventDefault();
+    setPinError(null);
+    const res = await fetch(`/api/events/${encodeURIComponent(code)}/auth`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin: pinInput }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setPinError(data.error || "Clave incorrecta.");
+      return;
+    }
+    setPinInput("");
+    setPinModalOpen(false);
+    await fetchSnapshot();
+  }
+
+  function handleToggleFullscreen() {
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen?.();
+    } else {
+      void document.exitFullscreen?.();
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-pine-900 px-4 text-cream-50">
+        <div className="rounded-3xl border-2 border-gold-500 bg-pine-950 px-10 py-8 text-center">
+          <ChristmasWreath className="mx-auto h-14 w-14" />
+          <p className="mt-4 font-display text-2xl">
+            Conectando con la sala navideña...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !snapshot) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-pine-900 px-4 text-cream-50">
+        <div className="max-w-md rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900">
+          <div className="rounded-[1.5rem] border border-gold-500 px-8 py-10">
+            <p className="text-xs font-bold tracking-wider text-crimson-600 uppercase">
+              Sala inexistente
+            </p>
+            <h1 className="mt-2 font-display text-3xl font-bold text-pine-900">
+              No encontramos la sala {code}
+            </h1>
+            <Link
+              href="/"
+              className="btn-letterpress mt-6 inline-flex items-center gap-2 rounded-full border border-pine-900 bg-pine-900 px-6 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-pine-800"
+            >
+              <UiIcon name="arrowLeft" className="h-4 w-4" />
+              <span>Volver al inicio</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const { event, isOrganizer, currentCard, revealedPairs, participantNames } =
+    snapshot;
+
+  const isCountdownFinishedLocally =
+    event.revealPhase === "COUNTDOWN" &&
+    Boolean(event.revealAt) &&
+    countdownCompletedForAt === event.revealAt;
+
+  const displayPhase = isCountdownFinishedLocally
+    ? "REVEALED"
+    : event.revealPhase;
+
+  const isLastStep =
+    event.currentStepIndex >= event.totalParticipants - 1 &&
+    event.totalParticipants > 0;
+
+  return (
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-pine-900 text-cream-50">
+      {/* 60fps Flat Geometric Snowfall */}
+      <SnowfallCanvas density={46} tone="dark" />
+
+      {/* 60fps Flat Paper Confetti & Gold Star Burst on Every Reveal */}
+      <CelebrationBurstCanvas triggerKey={burstKey} />
+
+      {/* Lush pine boughs + interactive baubles flanking the stage */}
+      <PineBoughCorner className="pointer-events-none fixed top-14 left-0 z-0 hidden h-32 w-48 lg:block" />
+      <PineBoughCorner className="pointer-events-none fixed top-14 right-0 z-0 hidden h-32 w-48 -scale-x-100 lg:block" />
+
+      <div className="fixed top-16 left-4 z-10 hidden gap-2.5 xl:flex">
+        <InteractiveBauble
+          variant="crimson"
+          className="h-36 w-14"
+          pitchIndex={0}
+          idleClass="animate-bauble-slow"
+        />
+        <InteractiveHangingStar
+          variant="gold"
+          className="h-38 w-14"
+          noteIndex={1}
+          idleClass="animate-bauble-slower"
+        />
+        <InteractiveBauble
+          variant="snowflake"
+          className="h-26 w-11"
+          pitchIndex={2}
+          idleClass="animate-bauble-slow"
+        />
+      </div>
+      <div className="fixed top-16 right-4 z-10 hidden gap-2.5 xl:flex">
+        <InteractiveBauble
+          variant="snowflake"
+          className="h-26 w-11"
+          pitchIndex={2}
+          idleClass="animate-bauble-slow"
+        />
+        <InteractiveHangingStar
+          variant="gold"
+          className="h-38 w-14"
+          noteIndex={4}
+          idleClass="animate-bauble-slower"
+        />
+        <InteractiveBauble
+          variant="crimson"
+          className="h-36 w-14"
+          pitchIndex={3}
+          idleClass="animate-bauble-slow"
+        />
+      </div>
+
+      {/* Interactive Twinkling Sky Stars on the Reveal Stage */}
+      <div className="fixed top-48 left-12 z-10 hidden lg:block">
+        <InteractiveTwinkleStar className="h-6 w-6" noteIndex={0} />
+      </div>
+      <div className="fixed top-64 left-24 z-10 hidden xl:block">
+        <InteractiveTwinkleStar
+          className="h-4 w-4"
+          noteIndex={2}
+          colorClass="text-cream-50"
+        />
+      </div>
+      <div className="fixed top-48 right-12 z-10 hidden lg:block">
+        <InteractiveTwinkleStar className="h-6 w-6" noteIndex={4} />
+      </div>
+      <div className="fixed top-64 right-24 z-10 hidden xl:block">
+        <InteractiveTwinkleStar
+          className="h-4 w-4"
+          noteIndex={5}
+          colorClass="text-cream-50"
+        />
+      </div>
+
+      {/* Top Bar */}
+      <header className="relative z-20 border-b border-gold-500/40 bg-pine-950/95">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              href={
+                isOrganizer
+                  ? `/evento/${encodeURIComponent(event.code)}/admin`
+                  : "/"
+              }
+              title={isOrganizer ? "Volver al panel organizador" : "Inicio"}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-gold-500/70 bg-pine-900 transition-colors hover:bg-pine-800"
+            >
+              <ChristmasTreeCrest className="h-6 w-6" />
+            </Link>
+            <div className="min-w-0">
+              <p className="truncate font-display text-lg font-bold text-cream-50 sm:text-xl">
+                {event.title}
+              </p>
+              <div className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-gold-300 uppercase">
+                <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+                  <span className="animate-live-ring absolute inline-flex h-full w-full rounded-full bg-gold-500" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-gold-500" />
+                </span>
+                <span>En vivo · {event.code}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <HolidayMusicPlayer compact />
+
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              title={
+                soundEnabled
+                  ? "Silenciar efectos de revelación"
+                  : "Activar efectos de revelación"
+              }
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
+                soundEnabled
+                  ? "border-gold-500/80 bg-pine-800 text-gold-300 hover:bg-pine-700"
+                  : "border-cream-50/20 bg-pine-900 text-cream-200/70 hover:bg-pine-800"
+              }`}
+            >
+              <UiIcon
+                name={soundEnabled ? "volumeOn" : "volumeOff"}
+                className="h-3.5 w-3.5"
+              />
+              <span className="hidden md:inline">
+                {soundEnabled ? "Efectos" : "Sin fx"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowQrPanel((prev) => !prev)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
+                showQrPanel
+                  ? "border-gold-500 bg-gold-500 text-pine-950"
+                  : "border-gold-500/70 bg-pine-900 text-cream-50 hover:bg-pine-800"
+              }`}
+            >
+              <UiIcon name="qr" className="h-3.5 w-3.5" />
+              <span>{showQrPanel ? "Ocultar QR" : "QR"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              title="Pantalla completa para TV"
+              className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/45 bg-pine-900 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-100 uppercase transition-colors hover:bg-pine-800 sm:inline-flex"
+            >
+              <UiIcon name="fullscreen" className="h-3.5 w-3.5" />
+              <span>TV</span>
+            </button>
+
+            {isOrganizer ? (
+              <Link
+                href={`/evento/${encodeURIComponent(event.code)}/admin`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-cream-50/25 bg-pine-800 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-100 uppercase transition-colors hover:bg-pine-700"
+              >
+                <UiIcon name="lock" className="h-3.5 w-3.5 text-gold-300" />
+                <span>Admin</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPinModalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cream-50/25 bg-pine-900 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-200 uppercase transition-colors hover:bg-pine-800"
+              >
+                <UiIcon name="lock" className="h-3.5 w-3.5" />
+                <span>Controlar</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Lush festive garland hanging beneath top bar */}
+      <div className="pointer-events-none relative z-10 w-full">
+        <FairyGarland className="h-10 w-full" />
+      </div>
+
+      {syncError && (
+        <div className="relative z-20 bg-crimson-600 px-4 py-1.5 text-center text-xs font-medium text-cream-50">
+          {syncError}
+        </div>
+      )}
+
+      {/* Main Stage */}
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 pt-2 pb-8 sm:px-6 sm:pb-10">
+        <div
+          className={`grid w-full items-center gap-8 ${
+            showQrPanel ? "lg:grid-cols-12" : "grid-cols-1"
+          }`}
+        >
+          <div className={showQrPanel ? "lg:col-span-8" : "w-full"}>
+            {/* DRAFT STATE (Not drawn yet) */}
+            {event.status === "DRAFT" && (
+              <div className="animate-editorial-scale mx-auto max-w-xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
+                <div className="rounded-[1.5rem] border border-gold-500/80 px-7 py-10">
+                  <div className="inline-block">
+                    <InteractiveGiftBox className="mx-auto h-22 w-22" />
+                  </div>
+                  <p className="mt-4 text-xs font-bold tracking-wider text-gold-600 uppercase">
+                    Preparando el sorteo
+                  </p>
+                  <h2 className="mt-2 font-display text-3xl font-bold text-pine-900">
+                    Todavía no se realizó el sorteo
+                  </h2>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-600">
+                    Cuando el organizador cargue a todos los participantes y
+                    envíe los correos, esta sala quedará lista para la
+                    revelación de Navidad.
+                  </p>
+                  {isOrganizer && (
+                    <Link
+                      href={`/evento/${encodeURIComponent(event.code)}/admin`}
+                      className="btn-letterpress mt-6 inline-flex items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-7 py-3.5 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500"
+                    >
+                      <span>Volver al panel para sortear</span>
+                      <UiIcon name="arrowRight" className="h-4 w-4" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* LOBBY STATE */}
+            {event.status !== "DRAFT" && displayPhase === "LOBBY" && (
+              <div className="animate-editorial-scale mx-auto max-w-2xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
+                <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 sm:px-12 sm:py-11">
+                  <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
+                  <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
+                  <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
+                  <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
+
+                  <div className="inline-block">
+                    <InteractiveGiftBox className="mx-auto h-22 w-22" />
+                  </div>
+
+                  <p className="animate-editorial-up delay-75 mt-3 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
+                    Sala de Revelación en Vivo
+                  </p>
+                  <h1 className="animate-curtain-reveal delay-150 mt-2 pb-1 font-display text-3xl leading-[1.15] font-bold text-pine-900 sm:text-5xl">
+                    {event.title}
+                  </h1>
+                  {(event.eventDate || event.budget) && (
+                    <p className="animate-editorial-up delay-225 mt-2 font-editorial text-xl italic text-ink-600">
+                      {[event.eventDate, event.budget]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+
+                  {event.daresEnabled && (
+                    <p className="animate-editorial-up delay-225 mt-3 inline-flex items-center gap-2 rounded-full border border-gold-500 bg-gold-100 px-4 py-1 text-xs font-bold tracking-wider text-pine-900 uppercase">
+                      <ChristmasStar className="h-3 w-3 text-crimson-600" />
+                      <span>Modo prendas navideñas activado</span>
+                    </p>
+                  )}
+
+                  <div className="my-6 flex items-center justify-center gap-3">
+                    <span className="animate-rule-draw delay-225 h-0.5 w-14 rounded-full bg-gold-500" />
+                    <HollySprig className="h-8 w-20" />
+                    <span className="animate-rule-draw delay-225 h-0.5 w-14 rounded-full bg-gold-500" />
+                  </div>
+
+                  <p className="text-xs font-bold tracking-[0.18em] text-gold-600 uppercase">
+                    Participantes en el misterio ({participantNames.length})
+                  </p>
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                    {participantNames.map((name, idx) => (
+                      <span
+                        key={name}
+                        style={{ animationDelay: `${200 + idx * 55}ms` }}
+                        className="animate-editorial-scale rounded-full border border-cream-300 bg-pine-100 px-4 py-1.5 font-display text-sm font-bold text-pine-900 transition-colors hover:border-gold-500 hover:bg-gold-100"
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+
+                  {isOrganizer ? (
+                    <div className="mt-8 flex flex-col items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => void sendRevealAction("START")}
+                        className="btn-letterpress inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-crimson-700 bg-crimson-600 px-8 py-4 text-sm font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-60"
+                      >
+                        <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
+                        <span>Comenzar la revelación</span>
+                      </button>
+                      <p className="text-xs text-ink-600">
+                        Tip: dale Play a la música navideña arriba y muestra el
+                        QR para conectar todos los celulares.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-8 inline-flex items-center gap-2.5 rounded-full border border-pine-800/20 bg-pine-100 px-5 py-3 text-sm font-semibold text-pine-900">
+                      <ChristmasStar className="h-4 w-4 text-crimson-600 animate-star-twinkle" />
+                      <span>
+                        Conectado · Esperando a que el organizador abra el
+                        primer sobre
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ACTIVE CARD: MYSTERY / COUNTDOWN / REVEALED */}
+            {event.status !== "DRAFT" &&
+              currentCard &&
+              (displayPhase === "MYSTERY" ||
+                displayPhase === "COUNTDOWN" ||
+                displayPhase === "REVEALED") && (
+                <div className="w-full">
+                  <RevealEnvelope
+                    stepNumber={event.currentStepIndex + 1}
+                    totalSteps={event.totalParticipants}
+                    receiverName={currentCard.receiverName}
+                    giverName={currentCard.giverName}
+                    dare={currentCard.dare}
+                    phase={displayPhase}
+                    countdownSecondsLeft={
+                      displayPhase === "COUNTDOWN" ? countdownSecondsLeft : null
+                    }
+                    isOrganizer={isOrganizer}
+                    busy={busyAction}
+                    onRevealClick={() => void sendRevealAction("REVEAL_CURRENT")}
+                    onRerollDare={() => void sendRevealAction("REROLL_DARE")}
+                  />
+
+                  {/* Rounded Progress Indicator Pills */}
+                  <div
+                    className="mt-6 flex flex-wrap items-center justify-center gap-2"
+                    aria-label="Progreso de sobres"
+                  >
+                    {Array.from({ length: event.totalParticipants }).map(
+                      (_, idx) => {
+                        const isCurrent = idx === event.currentStepIndex;
+                        const isDone = idx < event.currentStepIndex;
+                        return (
+                          <span
+                            key={idx}
+                            className={`h-2.5 rounded-full transition-all duration-300 ${
+                              isCurrent
+                                ? "w-10 border border-gold-300 bg-crimson-600"
+                                : isDone
+                                  ? "w-2.5 bg-gold-500"
+                                  : "w-2.5 bg-pine-700"
+                            }`}
+                          />
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
+              )}
+
+            {/* SUMMARY STATE */}
+            {event.status !== "DRAFT" && displayPhase === "SUMMARY" && (
+              <div className="animate-editorial-scale mx-auto max-w-4xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-ink-900 shadow-2xl">
+                <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 sm:px-10">
+                  <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
+                  <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
+                  <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
+                  <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
+
+                  <div className="text-center">
+                    <ChristmasWreath className="mx-auto h-16 w-16" />
+                    <p className="mt-3 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
+                      Resumen Completo de Navidad
+                    </p>
+                    <h2 className="mt-2 font-display text-3xl font-bold text-pine-900 sm:text-4xl">
+                      Todos los secretos revelados
+                    </h2>
+                  </div>
+
+                  <div className="mt-8 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    {revealedPairs.map((pair, idx) => (
+                      <div
+                        key={pair.revealOrder}
+                        style={{ animationDelay: `${idx * 75}ms` }}
+                        className="animate-editorial-up flex items-center justify-between gap-3 rounded-2xl border border-cream-300 bg-cream-100 px-5 py-4 transition-colors hover:border-gold-500 hover:bg-gold-100/50"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold-500 bg-cream-50 font-display text-xs font-bold text-pine-900">
+                            {idx + 1}
+                          </span>
+                          <span className="truncate font-display text-lg font-bold text-pine-900">
+                            {pair.giverName}
+                          </span>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-cream-50 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-gold-600 uppercase">
+                          regaló a
+                        </span>
+                        <span className="truncate text-right font-display text-lg font-bold text-crimson-600">
+                          {pair.receiverName}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Toggleable Side QR Panel */}
+          {showQrPanel && (
+            <div className="animate-editorial-scale mx-auto w-full max-w-xs lg:col-span-4">
+              <QrCard code={event.code} darkFrame />
+              <p className="mt-3 text-center text-xs text-cream-200/85">
+                Todos los celulares que escaneen verán cada prenda y revelación
+                al mismo tiempo que esta pantalla.
+              </p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Grounded skyline with shakeable snowy pines planted directly in the snow line */}
+      <div className="relative z-10 -mb-px w-full">
+        <WinterPineSkyline
+          className="pointer-events-none block h-16 w-full sm:h-24"
+          bottomColor="#0C291F"
+        />
+        <div className="pointer-events-none absolute right-0 bottom-0 left-0 z-20 mx-auto hidden w-full max-w-6xl items-end justify-between px-6 sm:flex">
+          <div className="pointer-events-auto translate-y-1">
+            <InteractiveSnowyPine className="h-26 w-22" />
+          </div>
+          <div className="pointer-events-auto translate-y-1">
+            <InteractiveSnowyPine className="h-26 w-22" />
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Dock: Organizer Controls OR Guest Sync Indicator */}
+      <footer className="relative z-20 border-t border-gold-500/40 bg-pine-950">
+        <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+          {isOrganizer && event.status !== "DRAFT" ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {displayPhase !== "LOBBY" && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("PREVIOUS")}
+                    className="btn-letterpress inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/50 bg-pine-900 px-4 py-2.5 text-xs font-bold tracking-wider text-cream-100 uppercase hover:bg-pine-800 disabled:opacity-50"
+                  >
+                    <UiIcon name="arrowLeft" className="h-3.5 w-3.5" />
+                    <span>Anterior</span>
+                  </button>
+                )}
+
+                {displayPhase !== "LOBBY" && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("RESET_LOBBY")}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cream-50/20 bg-pine-950 px-4 py-2.5 text-xs font-bold tracking-wider text-cream-200 uppercase transition-colors hover:bg-pine-800 disabled:opacity-50"
+                  >
+                    <span>Portada</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {displayPhase === "LOBBY" && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("START")}
+                    className="btn-letterpress group inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-crimson-600 px-7 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-50"
+                  >
+                    <span>Empezar revelación</span>
+                    <UiIcon
+                      name="arrowRight"
+                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    />
+                  </button>
+                )}
+
+                {displayPhase === "MYSTERY" && event.daresEnabled && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("REROLL_DARE")}
+                    className="btn-letterpress inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/80 bg-pine-900 px-5 py-3 text-xs font-bold tracking-wider text-gold-300 uppercase hover:bg-pine-800 disabled:opacity-50"
+                  >
+                    <UiIcon name="shuffle" className="h-3.5 w-3.5" />
+                    <span>Otra prenda</span>
+                  </button>
+                )}
+
+                {displayPhase === "MYSTERY" && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("REVEAL_CURRENT")}
+                    className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-crimson-600 px-7 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-50"
+                  >
+                    <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
+                    <span>Romper sello y revelar</span>
+                  </button>
+                )}
+
+                {displayPhase === "COUNTDOWN" && (
+                  <span className="rounded-full border border-gold-500 bg-pine-800 px-6 py-3 text-xs font-bold tracking-wider text-gold-300 uppercase">
+                    Sincronizando apertura...
+                  </span>
+                )}
+
+                {displayPhase === "REVEALED" && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("NEXT")}
+                    className="btn-letterpress group inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-gold-500 px-7 py-3 text-xs font-bold tracking-wider text-pine-950 uppercase hover:bg-gold-300 disabled:opacity-50"
+                  >
+                    <span>
+                      {isLastStep ? "Ver resumen final" : "Siguiente sobre"}
+                    </span>
+                    <UiIcon
+                      name="arrowRight"
+                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    />
+                  </button>
+                )}
+
+                {displayPhase === "SUMMARY" && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("START")}
+                    className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-pine-800 px-6 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-pine-700 disabled:opacity-50"
+                  >
+                    <UiIcon name="refresh" className="h-3.5 w-3.5" />
+                    <span>Repetir desde el sobre 1</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-3 text-center text-xs text-cream-200/85">
+              <UiIcon name="phone" className="h-3.5 w-3.5 text-gold-300" />
+              <span>
+                Pantalla sincronizada en vivo · Los sobres y prendas aparecen al
+                instante en todos los dispositivos.
+              </span>
+            </div>
+          )}
+        </div>
+      </footer>
+
+      {/* Organizer Remote Control PIN Modal */}
+      {pinModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-pine-950/85 px-4"
+        >
+          <div className="animate-modal-panel w-full max-w-sm rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-ink-900 shadow-2xl">
+            <div className="rounded-[1.5rem] border border-gold-500/80 px-6 py-7">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xl font-bold text-pine-900">
+                  Control de organizador
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPinModalOpen(false)}
+                  aria-label="Cerrar"
+                  className="cursor-pointer rounded-full p-1.5 text-ink-600 hover:bg-cream-200 hover:text-crimson-600"
+                >
+                  <UiIcon name="close" className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-ink-600">
+                Ingresa tu clave para revelar los sobres y cambiar prendas desde
+                este dispositivo.
+              </p>
+
+              <form onSubmit={handleUnlockOrganizer} className="mt-4 space-y-3">
+                <input
+                  type="password"
+                  required
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="Clave del organizador"
+                  className="input-editorial w-full rounded-xl border border-cream-300 bg-cream-100 px-3.5 py-2.5 text-sm text-ink-900 focus:border-pine-800 focus:outline-none"
+                />
+                {pinError && (
+                  <p className="text-xs font-medium text-crimson-600">
+                    {pinError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="btn-letterpress w-full cursor-pointer rounded-full border border-crimson-700 bg-crimson-600 px-4 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500"
+                >
+                  Activar controles
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
