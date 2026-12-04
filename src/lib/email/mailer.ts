@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import nodemailer from "nodemailer";
 import {
   buildChristmasEmail,
@@ -8,6 +10,8 @@ export interface SendAssignmentEmailResult {
   status: "SENT" | "SIMULATED" | "FAILED";
   errorMessage: string | null;
 }
+
+const BANNER_CID = "christmas-banner@navidad";
 
 export function isSmtpConfigured(): boolean {
   return Boolean(
@@ -44,10 +48,21 @@ export async function sendSecretSantaEmail(
 
   try {
     const transporter = createTransporter();
-    const { subject, text, html } = buildChristmasEmail(params);
+    const bannerPath = path.join(
+      process.cwd(),
+      "public",
+      "email-christmas-banner.jpg"
+    );
+    const hasBanner = existsSync(bannerPath);
+
+    const { subject, text, html } = buildChristmasEmail({
+      ...params,
+      bannerCid: hasBanner ? BANNER_CID : undefined,
+    });
+
     const from =
       process.env.SMTP_FROM?.trim() ||
-      `Amigo Invisible Navideno <${process.env.SMTP_USER!.trim()}>`;
+      `Amigo Invisible Navideño <${process.env.SMTP_USER!.trim()}>`;
 
     await transporter.sendMail({
       from,
@@ -55,6 +70,16 @@ export async function sendSecretSantaEmail(
       subject,
       text,
       html,
+      attachments: hasBanner
+        ? [
+            {
+              filename: "navidad-banner.jpg",
+              path: bannerPath,
+              cid: BANNER_CID,
+              contentDisposition: "inline",
+            },
+          ]
+        : [],
     });
 
     return {
@@ -63,7 +88,9 @@ export async function sendSecretSantaEmail(
     };
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Error desconocido al enviar correo";
+      error instanceof Error
+        ? error.message
+        : "Error desconocido al enviar correo";
     return {
       status: "FAILED",
       errorMessage: message.slice(0, 240),
