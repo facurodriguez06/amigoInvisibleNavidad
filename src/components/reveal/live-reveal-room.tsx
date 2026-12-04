@@ -389,11 +389,11 @@ export function LiveRevealRoom({ code }: { code: string }) {
       {/* 60fps Flat Paper Confetti & Gold Star Burst on Every Reveal */}
       <CelebrationBurstCanvas triggerKey={burstKey} />
 
-      {/* Lush pine boughs + interactive baubles flanking the stage */}
-      <PineBoughCorner className="pointer-events-none fixed top-14 left-0 z-0 hidden h-32 w-48 lg:block" />
-      <PineBoughCorner className="pointer-events-none fixed top-14 right-0 z-0 hidden h-32 w-48 -scale-x-100 lg:block" />
+      {/* Lush pine boughs + interactive baubles anchored to the top garland (scroll naturally with the page) */}
+      <PineBoughCorner className="pointer-events-none absolute top-14 left-0 z-0 hidden h-32 w-48 lg:block" />
+      <PineBoughCorner className="pointer-events-none absolute top-14 right-0 z-0 hidden h-32 w-48 -scale-x-100 lg:block" />
 
-      <div className="fixed top-16 left-5 z-10 hidden gap-2 xl:flex">
+      <div className="absolute top-16 left-5 z-10 hidden gap-2 xl:flex">
         <InteractiveBauble
           variant="crimson"
           className="h-32 w-12"
@@ -413,7 +413,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
           idleClass="animate-bauble-slow"
         />
       </div>
-      <div className="fixed top-16 right-5 z-10 hidden gap-2 xl:flex">
+      <div className="absolute top-16 right-5 z-10 hidden gap-2 xl:flex">
         <InteractiveBauble
           variant="snowflake"
           className="h-26 w-11"
@@ -434,21 +434,21 @@ export function LiveRevealRoom({ code }: { code: string }) {
         />
       </div>
 
-      {/* Interactive Twinkling Sky Stars on the Reveal Stage */}
-      <div className="fixed top-48 left-12 z-10 hidden lg:block">
+      {/* Interactive Twinkling Sky Stars anchored near the top stage */}
+      <div className="absolute top-48 left-12 z-10 hidden lg:block">
         <InteractiveTwinkleStar className="h-6 w-6" noteIndex={0} />
       </div>
-      <div className="fixed top-64 left-24 z-10 hidden xl:block">
+      <div className="absolute top-64 left-24 z-10 hidden xl:block">
         <InteractiveTwinkleStar
           className="h-4 w-4"
           noteIndex={2}
           colorClass="text-cream-50"
         />
       </div>
-      <div className="fixed top-48 right-12 z-10 hidden lg:block">
+      <div className="absolute top-48 right-12 z-10 hidden lg:block">
         <InteractiveTwinkleStar className="h-6 w-6" noteIndex={4} />
       </div>
-      <div className="fixed top-64 right-24 z-10 hidden xl:block">
+      <div className="absolute top-64 right-24 z-10 hidden xl:block">
         <InteractiveTwinkleStar
           className="h-4 w-4"
           noteIndex={5}
