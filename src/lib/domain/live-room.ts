@@ -1,3 +1,4 @@
+import { resolveEventStartAt } from "./schedule";
 import type {
   AssignmentWithParticipants,
   EventRecord,
@@ -92,12 +93,19 @@ export function buildLiveRoomSnapshot(params: {
   }));
   const confirmedCount = participantStatuses.filter((p) => p.confirmed).length;
 
+  const resolvedStartsAt = resolveEventStartAt(
+    event.startsAt,
+    event.eventDate,
+    now
+  ).toISOString();
+
   return {
     event: {
       code: event.code,
       title: event.title,
       budget: event.budget,
       eventDate: event.eventDate,
+      startsAt: resolvedStartsAt,
       notes: event.notes,
       daresEnabled: event.daresEnabled,
       status: event.status,

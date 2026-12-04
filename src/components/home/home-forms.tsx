@@ -20,6 +20,7 @@ export function HomeForms() {
   // Create event state
   const [title, setTitle] = useState("");
   const [eventDate, setEventDate] = useState("24 de diciembre");
+  const [startsAtLocal, setStartsAtLocal] = useState("2026-12-24T23:59");
   const [notes, setNotes] = useState("");
   const [pin, setPin] = useState("");
   const [creating, setCreating] = useState(false);
@@ -35,12 +36,17 @@ export function HomeForms() {
     setCreating(true);
 
     try {
+      const startsAtIso = startsAtLocal
+        ? new Date(startsAtLocal).toISOString()
+        : null;
+
       const response = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
           eventDate,
+          startsAt: startsAtIso,
           notes,
           pin,
         }),
@@ -122,22 +128,40 @@ export function HomeForms() {
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="event-date"
-                className="block text-xs font-semibold tracking-wide text-pine-900 uppercase"
-              >
-                Fecha del intercambio
-              </label>
-              <input
-                id="event-date"
-                type="text"
-                maxLength={60}
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-                placeholder="Ej. 24 de diciembre, 23:30"
-                className="input-editorial mt-2 w-full rounded-xl border border-cream-300 bg-cream-100 px-4 py-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-pine-800 focus:bg-cream-50 focus:outline-none"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="event-date"
+                  className="block text-xs font-semibold tracking-wide text-pine-900 uppercase"
+                >
+                  Texto de fecha (para el correo)
+                </label>
+                <input
+                  id="event-date"
+                  type="text"
+                  maxLength={60}
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                  placeholder="Ej. 24 de diciembre, 23:59"
+                  className="input-editorial mt-2 w-full rounded-xl border border-cream-300 bg-cream-100 px-4 py-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-pine-800 focus:bg-cream-50 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="event-starts-at"
+                  className="block text-xs font-semibold tracking-wide text-pine-900 uppercase"
+                >
+                  Inicio exacto (cronómetro)
+                </label>
+                <input
+                  id="event-starts-at"
+                  type="datetime-local"
+                  value={startsAtLocal}
+                  onChange={(e) => setStartsAtLocal(e.target.value)}
+                  className="input-editorial mt-2 w-full rounded-xl border border-cream-300 bg-cream-100 px-4 py-3 text-sm text-ink-900 focus:border-pine-800 focus:bg-cream-50 focus:outline-none"
+                />
+              </div>
             </div>
 
             <div>

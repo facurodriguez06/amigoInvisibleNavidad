@@ -22,6 +22,8 @@ interface AdminEventData {
   title: string;
   budget: string | null;
   eventDate: string | null;
+  startsAt: string | null;
+  reminderSentAt: string | null;
   notes: string | null;
   daresEnabled: boolean;
   customDares: string[];
@@ -30,6 +32,14 @@ interface AdminEventData {
   currentStepIndex: number;
   createdAt: string;
   drawnAt: string | null;
+}
+
+function isoToLocalDatetimeInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 interface AdminParticipant {
@@ -120,6 +130,11 @@ export function AdminConsole({ code }: { code: string }) {
   const [customDareInput, setCustomDareInput] = useState("");
   const [savingDares, setSavingDares] = useState(false);
 
+  // Schedule & reminder state
+  const [startsAtInput, setStartsAtInput] = useState("");
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [sendingReminder, setSendingReminder] = useState(false);
+
   const loadAdminData = useCallback(async () => {
     try {
       const response = await fetch(
@@ -143,6 +158,7 @@ export function AdminConsole({ code }: { code: string }) {
       if (response.ok && data.authenticated && data.event) {
         setAuthenticated(true);
         setEvent(data.event);
+        setStartsAtInput(isoToLocalDatetimeInput(data.event.startsAt));
         setParticipants(data.participants ?? []);
         setStorageMode(data.storageMode ?? "neon");
         setSmtpConfigured(Boolean(data.smtpConfigured));
@@ -177,6 +193,7 @@ export function AdminConsole({ code }: { code: string }) {
         if (response.ok && data.authenticated && data.event) {
           setAuthenticated(true);
           setEvent(data.event);
+          setStartsAtInput(isoToLocalDatetimeInput(data.event.startsAt));
           setParticipants(data.participants ?? []);
           setStorageMode(data.storageMode ?? "neon");
           setSmtpConfigured(Boolean(data.smtpConfigured));
@@ -193,6 +210,67 @@ export function AdminConsole({ code }: { code: string }) {
       active = false;
     };
   }, [code]);
+
+  async function handleSaveSchedule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!startsAtInput) return;
+    setActionError(null);
+    setActionNotice(null);
+    setSavingSchedule(true);
+    try {
+      const iso = new Date(startsAtInput).toISOString();
+      const res = await fetch(
+        `/api/events/${encodeURIComponent(code)}/settings`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ startsAt: iso }),
+        }
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setActionError(data.error || "No pudimos actualizar la hora de inicio.");
+        return;
+      }
+      setActionNotice(
+        "Hora de inicio actualizada. El cronómetro público ya muestra el nuevo horario."
+      );
+      await loadAdminData();
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
+
+  async function handleSendReminderNow() {
+    setActionError(null);
+    setActionNotice(null);
+    setSendingReminder(true);
+    try {
+      const res = await fetch(
+        `/api/events/${encodeURIComponent(code)}/reminder`,
+        { method: "POST" }
+      );
+      const data = (await res.json()) as {
+        sent?: number;
+        simulated?: number;
+        failed?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setActionError(data.error || "No pudimos enviar el recordatorio.");
+        return;
+      }
+      const delivered = (data.sent ?? 0) + (data.simulated ?? 0);
+      setActionNotice(
+        `Recordatorio enviado a ${delivered} participante(s)${
+          data.failed ? ` (${data.failed} con error)` : ""
+        }.`
+      );
+      await loadAdminData();
+    } finally {
+      setSendingReminder(false);
+    }
+  }
 
   async function handlePinSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -923,6 +1001,77 @@ export function AdminConsole({ code }: { code: string }) {
                 </div>
               </div>
             )}
+
+            {/* Countdown Schedule & 24h Reminder Card */}
+            <div className="stationery-card p-3">
+              <div className="rounded-3xl border border-gold-500/70 bg-cream-50 px-5 py-6">
+                <p className="text-[11px] font-bold tracking-wider text-crimson-600 uppercase">
+                  Cronómetro y Aviso Previo
+                </p>
+                <h3 className="mt-0.5 font-display text-xl font-bold text-pine-900">
+                  Inicio del juego y recordatorio
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
+                  La revelación queda bloqueada hasta que el cronómetro llegue a
+                  cero. Un día antes se envía un correo avisando a todos que se
+                  preparen para los retos.
+                </p>
+
+                <form onSubmit={handleSaveSchedule} className="mt-4 space-y-2.5">
+                  <label className="block text-[11px] font-bold tracking-wider text-pine-900 uppercase">
+                    Fecha y hora exacta de inicio
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={startsAtInput}
+                    onChange={(e) => setStartsAtInput(e.target.value)}
+                    className="input-editorial w-full rounded-xl border border-cream-300 bg-cream-100 px-3.5 py-2.5 text-sm text-ink-900 focus:border-pine-800 focus:bg-cream-50 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingSchedule || !startsAtInput}
+                    className="btn-letterpress w-full cursor-pointer rounded-full border border-pine-900 bg-pine-900 px-4 py-2.5 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-pine-800 disabled:opacity-50"
+                  >
+                    {savingSchedule
+                      ? "Guardando..."
+                      : "Guardar hora del cronómetro"}
+                  </button>
+                </form>
+
+                <div className="mt-4 border-t border-cream-300 pt-4">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-pine-900">
+                      Correo recordatorio (1 día antes)
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider uppercase ${
+                        event.reminderSentAt
+                          ? "bg-pine-900 text-gold-300"
+                          : "bg-gold-100 text-gold-600"
+                      }`}
+                    >
+                      {event.reminderSentAt ? "Enviado" : "Pendiente"}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={sendingReminder || participants.length === 0}
+                    onClick={() => void handleSendReminderNow()}
+                    className="btn-letterpress mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-4 py-2.5 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-50"
+                  >
+                    <UiIcon name="mail" className="h-3.5 w-3.5" />
+                    <span>
+                      {sendingReminder
+                        ? "Enviando recordatorios..."
+                        : event.reminderSentAt
+                          ? "Reenviar recordatorio a todos"
+                          : "Enviar recordatorio ahora"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
 
             {/* Christmas Dares ("Prendas") Configuration Card */}
             <div className="stationery-card p-3">

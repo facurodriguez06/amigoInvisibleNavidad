@@ -62,6 +62,8 @@ describe("buildLiveRoomSnapshot anti-spoiler rules", () => {
     title: "Navidad Familia",
     budget: "$25.000",
     eventDate: "24 de diciembre",
+    startsAt: null,
+    reminderSentAt: null,
     notes: null,
     organizerPinHash: "salt:hash",
     daresEnabled: true,

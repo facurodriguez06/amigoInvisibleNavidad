@@ -17,6 +17,8 @@ export interface EventRecord {
   title: string;
   budget: string | null;
   eventDate: string | null;
+  startsAt: string | null;
+  reminderSentAt: string | null;
   notes: string | null;
   organizerPinHash: string;
   daresEnabled: boolean;
@@ -90,6 +92,7 @@ export interface LiveRoomSnapshot {
     title: string;
     budget: string | null;
     eventDate: string | null;
+    startsAt: string;
     notes: string | null;
     daresEnabled: boolean;
     status: EventStatus;

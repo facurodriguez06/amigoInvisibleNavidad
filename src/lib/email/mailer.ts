@@ -3,7 +3,9 @@ import path from "node:path";
 import nodemailer from "nodemailer";
 import {
   buildChristmasEmail,
+  buildReminderEmail,
   type ChristmasEmailParams,
+  type ReminderEmailParams,
 } from "./christmas-template";
 
 export interface SendAssignmentEmailResult {
@@ -186,6 +188,104 @@ export async function sendSecretSantaEmail(
     return {
       status: "FAILED",
       errorMessage: message.slice(0, 240),
+    };
+  }
+}
+
+export async function sendReminderEmail(
+  recipientEmail: string,
+  params: ReminderEmailParams
+): Promise<SendAssignmentEmailResult> {
+  const bannerBase64 = getBannerBase64();
+  const { subject, text, html } = buildReminderEmail({
+    ...params,
+    bannerCid: bannerBase64 ? BANNER_CID : undefined,
+  });
+
+  if (isWebhookEmailConfigured()) {
+    const webhookUrl = process.env.EMAIL_WEBHOOK_URL!.trim();
+    const webhookSecret = process.env.EMAIL_WEBHOOK_SECRET?.trim() || "";
+    try {
+      const response = await fetch(webhookUrl, {
+        method: "POST",
+        redirect: "follow",
+        signal: AbortSignal.timeout(15000),
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          secret: webhookSecret,
+          to: recipientEmail,
+          subject,
+          text,
+          html,
+          fromName: "Amigo Invisible de Navidad",
+          bannerBase64,
+          bannerCid: BANNER_CID,
+        }),
+      });
+      const rawBody = await response.text();
+      let parsed: { ok?: boolean; error?: string } | null = null;
+      try {
+        parsed = JSON.parse(rawBody) as { ok?: boolean; error?: string };
+      } catch {
+        // Non-JSON response
+      }
+      if (!response.ok || !parsed?.ok) {
+        return {
+          status: "FAILED",
+          errorMessage: (
+            parsed?.error || `Webhook respondió ${response.status}.`
+          ).slice(0, 240),
+        };
+      }
+      return { status: "SENT", errorMessage: null };
+    } catch (error) {
+      return {
+        status: "FAILED",
+        errorMessage: (
+          error instanceof Error
+            ? error.message
+            : "Error al conectar con el webhook"
+        ).slice(0, 240),
+      };
+    }
+  }
+
+  if (!process.env.SMTP_USER?.trim() || !process.env.SMTP_PASS?.trim()) {
+    return { status: "SIMULATED", errorMessage: null };
+  }
+
+  try {
+    const transporter = createTransporter();
+    const bannerPath = getBannerPath();
+    const hasBanner = existsSync(bannerPath);
+    const from =
+      process.env.SMTP_FROM?.trim() ||
+      `Amigo Invisible Navideño <${process.env.SMTP_USER!.trim()}>`;
+
+    await transporter.sendMail({
+      from,
+      to: recipientEmail,
+      subject,
+      text,
+      html,
+      attachments: hasBanner
+        ? [
+            {
+              filename: "navidad-banner.jpg",
+              path: bannerPath,
+              cid: BANNER_CID,
+              contentDisposition: "inline",
+            },
+          ]
+        : [],
+    });
+    return { status: "SENT", errorMessage: null };
+  } catch (error) {
+    return {
+      status: "FAILED",
+      errorMessage: (
+        error instanceof Error ? error.message : "Error desconocido"
+      ).slice(0, 240),
     };
   }
 }

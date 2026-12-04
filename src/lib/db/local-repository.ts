@@ -76,6 +76,8 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
       title: input.title,
       budget: input.budget,
       eventDate: input.eventDate,
+      startsAt: input.startsAt ? input.startsAt.toISOString() : null,
+      reminderSentAt: null,
       notes: input.notes,
       organizerPinHash: input.organizerPinHash,
       daresEnabled: input.daresEnabled ?? true,
@@ -99,6 +101,8 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
     if (!found) return null;
     return {
       ...found,
+      startsAt: found.startsAt ?? null,
+      reminderSentAt: found.reminderSentAt ?? null,
       daresEnabled: found.daresEnabled ?? true,
       customDares: Array.isArray(found.customDares) ? found.customDares : [],
     };
@@ -116,6 +120,42 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
     }
     event.daresEnabled = daresEnabled;
     event.customDares = customDares;
+    this.writeStore(store);
+    return event;
+  }
+
+  async updateEventSchedule(
+    eventId: number,
+    startsAt: Date | null,
+    eventDate?: string | null
+  ): Promise<EventRecord> {
+    const store = this.readStore();
+    const event = store.events.find((e) => e.id === eventId);
+    if (!event) {
+      throw new Error("EVENT_NOT_FOUND");
+    }
+    event.startsAt = startsAt ? startsAt.toISOString() : null;
+    if (eventDate !== undefined) {
+      event.eventDate = eventDate;
+    }
+    this.writeStore(store);
+    return event;
+  }
+
+  async listDrawnEventsPendingReminder(): Promise<EventRecord[]> {
+    const store = this.readStore();
+    return store.events.filter(
+      (e) => e.status === "DRAWN" && !e.reminderSentAt
+    );
+  }
+
+  async markEventReminderSent(eventId: number): Promise<EventRecord> {
+    const store = this.readStore();
+    const event = store.events.find((e) => e.id === eventId);
+    if (!event) {
+      throw new Error("EVENT_NOT_FOUND");
+    }
+    event.reminderSentAt = new Date().toISOString();
     this.writeStore(store);
     return event;
   }

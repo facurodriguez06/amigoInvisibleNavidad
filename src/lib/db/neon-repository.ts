@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import type { DareCategory, DareItem } from "@/lib/domain/dares";
 import type {
@@ -31,6 +31,10 @@ function toEventRecord(row: typeof events.$inferSelect): EventRecord {
     title: row.title,
     budget: row.budget,
     eventDate: row.eventDate,
+    startsAt: row.startsAt ? row.startsAt.toISOString() : null,
+    reminderSentAt: row.reminderSentAt
+      ? row.reminderSentAt.toISOString()
+      : null,
     notes: row.notes,
     organizerPinHash: row.organizerPinHash,
     daresEnabled: row.daresEnabled,
@@ -94,6 +98,8 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
     `;
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS dares_enabled BOOLEAN NOT NULL DEFAULT true`;
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS custom_dares JSONB NOT NULL DEFAULT '[]'::jsonb`;
+    await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ`;
+    await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ`;
     await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS events_code_unique ON events (code)`;
 
     await this.sqlClient`
@@ -160,6 +166,7 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
         title: input.title,
         budget: input.budget,
         eventDate: input.eventDate,
+        startsAt: input.startsAt ?? null,
         notes: input.notes,
         organizerPinHash: input.organizerPinHash,
         daresEnabled: input.daresEnabled ?? true,
@@ -193,6 +200,45 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
       .where(eq(events.id, eventId))
       .returning();
     return toEventRecord(row);
+  }
+
+  async updateEventSchedule(
+    eventId: number,
+    startsAt: Date | null,
+    eventDate?: string | null
+  ): Promise<EventRecord> {
+    await this.ensureSchema();
+    const values: { startsAt: Date | null; eventDate?: string | null } = {
+      startsAt,
+    };
+    if (eventDate !== undefined) {
+      values.eventDate = eventDate;
+    }
+    const [updated] = await this.db
+      .update(events)
+      .set(values)
+      .where(eq(events.id, eventId))
+      .returning();
+    return toEventRecord(updated);
+  }
+
+  async listDrawnEventsPendingReminder(): Promise<EventRecord[]> {
+    await this.ensureSchema();
+    const rows = await this.db
+      .select()
+      .from(events)
+      .where(and(eq(events.status, "DRAWN"), isNull(events.reminderSentAt)));
+    return rows.map(toEventRecord);
+  }
+
+  async markEventReminderSent(eventId: number): Promise<EventRecord> {
+    await this.ensureSchema();
+    const [updated] = await this.db
+      .update(events)
+      .set({ reminderSentAt: new Date() })
+      .where(eq(events.id, eventId))
+      .returning();
+    return toEventRecord(updated);
   }
 
   async listParticipants(eventId: number): Promise<ParticipantRecord[]> {

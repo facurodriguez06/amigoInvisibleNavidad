@@ -22,6 +22,8 @@ export const events = pgTable(
     title: text("title").notNull(),
     budget: text("budget"),
     eventDate: text("event_date"),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
     notes: text("notes"),
     organizerPinHash: text("organizer_pin_hash").notNull(),
     daresEnabled: boolean("dares_enabled").notNull().default(true),

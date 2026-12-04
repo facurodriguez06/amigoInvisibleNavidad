@@ -239,3 +239,137 @@ export function buildChristmasEmail(params: ChristmasEmailParams): {
 
   return { subject, text, html };
 }
+
+export interface ReminderEmailParams {
+  participantName: string;
+  eventTitle: string;
+  eventDate?: string | null;
+  roomCode: string;
+  roomUrl: string;
+  bannerCid?: string;
+}
+
+/**
+ * Friendly 24-hour reminder email telling participants that tomorrow is the
+ * Amigo Invisible and to get ready for the fun reveal challenges.
+ */
+export function buildReminderEmail(params: ReminderEmailParams): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const safeName = escapeHtml(params.participantName);
+  const safeTitle = escapeHtml(params.eventTitle);
+  const safeDate = params.eventDate ? escapeHtml(params.eventDate) : "mañana";
+  const safeCode = escapeHtml(params.roomCode);
+  const safeRoomUrl = escapeHtml(params.roomUrl);
+
+  const subject = `¡Mañana es el Amigo Invisible! — ${params.eventTitle}`;
+
+  const text = [
+    `Hola ${params.participantName},`,
+    "",
+    `¡Prepárate! Mañana (${params.eventDate || "Nochebuena"}) se realiza el Amigo Invisible de ${params.eventTitle}.`,
+    "",
+    "Antes de abrir cada sobre en vivo, cada participante tendrá que cumplir un reto divertido (bailes, karaoke, freestyle o actuación) para revelar quién preparó su regalo.",
+    "",
+    `Puedes ver cuánto falta en la cuenta regresiva entrando a la sala (${params.roomCode}):`,
+    params.roomUrl,
+    "",
+    "¡A preparar el regalo y mucha energía para mañana!",
+  ].join("\n");
+
+  const fontStack =
+    "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+  const bannerBlock = params.bannerCid
+    ? `
+      <tr>
+        <td style="padding:0;line-height:0;background-color:#133B2D;">
+          <img
+            src="cid:${escapeHtml(params.bannerCid)}"
+            alt="Navidad — ${safeTitle}"
+            width="560"
+            style="display:block;width:100%;max-width:560px;height:auto;border:0;"
+          />
+        </td>
+      </tr>
+    `
+    : "";
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${safeTitle}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F4EFE6;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4EFE6;padding:28px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:560px;background-color:#FFFDF8;border-radius:26px;overflow:hidden;border:2px solid #DFA938;">
+            ${bannerBlock}
+            <tr>
+              <td style="background-color:#FFFDF8;padding:30px 30px 32px 30px;text-align:center;">
+                <table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 14px auto;">
+                  <tr>
+                    <td style="background-color:#C4253B;border-radius:999px;padding:6px 16px;">
+                      <span style="font-family:${fontStack};font-size:11px;font-weight:800;letter-spacing:0.15em;text-transform:uppercase;color:#FFFDF8;">
+                        Recordatorio · Falta 1 día
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+
+                <h1 style="margin:0 0 12px 0;font-family:${fontStack};font-size:28px;font-weight:800;color:#133B2D;line-height:1.2;">
+                  ¡Mañana es el Amigo Invisible!
+                </h1>
+
+                <p style="margin:0 0 18px 0;font-family:${fontStack};font-size:15px;line-height:1.6;color:#4B4237;">
+                  ¡Hola <strong style="color:#133B2D;">${safeName}</strong>! Te avisamos para que vayas preparando todo: mañana (<strong style="color:#133B2D;">${safeDate}</strong>) nos juntamos para la gran revelación de <strong style="color:#133B2D;">${safeTitle}</strong>.
+                </p>
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px 0;background-color:#133B2D;border-radius:20px;">
+                  <tr>
+                    <td style="padding:10px;">
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1.5px dashed #DFA938;border-radius:14px;">
+                        <tr>
+                          <td style="padding:20px 22px;text-align:center;">
+                            <p style="margin:0 0 6px 0;font-family:${fontStack};font-size:11px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#F4D483;">
+                              ¡Prepárate para los retos!
+                            </p>
+                            <p style="margin:0;font-family:${fontStack};font-size:15px;line-height:1.55;color:#FFFDF8;">
+                              Antes de abrir cada sobre habrá retos súper divertidos (bailes, karaoke, freestyle y actuación) para descubrir quién le regaló a quién. ¡Trae buena onda y el regalo bien escondido!
+                            </p>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+
+                <table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 20px auto;">
+                  <tr>
+                    <td style="background-color:#C4253B;border-radius:999px;">
+                      <a href="${safeRoomUrl}" target="_blank" style="display:inline-block;padding:15px 30px;font-family:${fontStack};font-size:14px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#FFFDF8;text-decoration:none;">
+                        Ver cuenta regresiva en vivo
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0;font-family:${fontStack};font-size:12px;color:#7A6E5D;">
+                  Código de sala: <strong style="color:#133B2D;">${safeCode}</strong>
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject, text, html };
+}

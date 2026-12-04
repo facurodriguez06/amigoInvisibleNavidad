@@ -12,6 +12,7 @@ const createEventSchema = z.object({
     .max(80, "El nombre es demasiado largo."),
   budget: z.string().trim().max(60).optional().default(""),
   eventDate: z.string().trim().max(60).optional().default(""),
+  startsAt: z.string().trim().optional().nullable(),
   notes: z.string().trim().max(240).optional().default(""),
   pin: z
     .string()
@@ -34,6 +35,14 @@ export async function POST(request: Request) {
     const repo = getRepository();
     const pinHash = hashOrganizerPin(parsed.data.pin);
 
+    let parsedStartsAt: Date | null = null;
+    if (parsed.data.startsAt) {
+      const candidate = new Date(parsed.data.startsAt);
+      if (!Number.isNaN(candidate.getTime())) {
+        parsedStartsAt = candidate;
+      }
+    }
+
     let created = null;
     for (let attempt = 0; attempt < 8; attempt++) {
       const code = generateRoomCode();
@@ -44,6 +53,7 @@ export async function POST(request: Request) {
           title: parsed.data.title,
           budget: parsed.data.budget || null,
           eventDate: parsed.data.eventDate || null,
+          startsAt: parsedStartsAt,
           notes: parsed.data.notes || null,
           organizerPinHash: pinHash,
         });

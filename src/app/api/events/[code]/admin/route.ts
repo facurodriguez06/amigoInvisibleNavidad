@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isOrganizerAuthenticated } from "@/lib/auth/session";
 import { getRepository, getStorageMode } from "@/lib/db";
 import { normalizeRoomCode } from "@/lib/domain/code";
+import { resolveEventStartAt } from "@/lib/domain/schedule";
 import { isSmtpConfigured } from "@/lib/email/mailer";
 
 export async function GET(
@@ -49,6 +50,11 @@ export async function GET(
           title: event.title,
           budget: event.budget,
           eventDate: event.eventDate,
+          startsAt: resolveEventStartAt(
+            event.startsAt,
+            event.eventDate
+          ).toISOString(),
+          reminderSentAt: event.reminderSentAt,
           notes: event.notes,
           daresEnabled: event.daresEnabled,
           customDares: event.customDares,

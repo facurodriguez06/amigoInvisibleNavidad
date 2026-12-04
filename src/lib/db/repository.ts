@@ -15,6 +15,7 @@ export interface CreateEventInput {
   title: string;
   budget: string | null;
   eventDate: string | null;
+  startsAt?: Date | null;
   notes: string | null;
   organizerPinHash: string;
   daresEnabled?: boolean;
@@ -54,6 +55,13 @@ export interface SecretSantaRepository {
     daresEnabled: boolean,
     customDares: string[]
   ): Promise<EventRecord>;
+  updateEventSchedule(
+    eventId: number,
+    startsAt: Date | null,
+    eventDate?: string | null
+  ): Promise<EventRecord>;
+  listDrawnEventsPendingReminder(): Promise<EventRecord[]>;
+  markEventReminderSent(eventId: number): Promise<EventRecord>;
   listParticipants(eventId: number): Promise<ParticipantRecord[]>;
   addParticipant(input: AddParticipantInput): Promise<ParticipantRecord>;
   removeParticipant(eventId: number, participantId: number): Promise<boolean>;

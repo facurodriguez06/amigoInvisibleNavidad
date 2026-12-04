@@ -65,6 +65,8 @@ export function LiveRevealRoom({ code }: { code: string }) {
   const [showQrPanel, setShowQrPanel] = useState(false);
   const [showPhotosModal, setShowPhotosModal] = useState(false);
   const [photoCount, setPhotoCount] = useState<number>(0);
+  const [countdownArrived, setCountdownArrived] = useState<boolean>(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
@@ -225,6 +227,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
     async (action: RevealAction) => {
       if (busyAction) return;
       setBusyAction(true);
+      setActionError(null);
       try {
         if (action === "REROLL_DARE" && soundEnabled) {
           playDareShuffleChime();
@@ -242,6 +245,13 @@ export function LiveRevealRoom({ code }: { code: string }) {
           serverOffsetRef.current =
             new Date(updated.serverNow).getTime() - Date.now();
           setSnapshot(updated);
+        } else {
+          const errData = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          if (errData?.error) {
+            setActionError(errData.error);
+          }
         }
       } finally {
         setBusyAction(false);
@@ -279,7 +289,9 @@ export function LiveRevealRoom({ code }: { code: string }) {
         if (snapshot.event.status === "DRAFT") return;
         e.preventDefault();
         if (phase === "LOBBY") {
-          void sendRevealAction("START");
+          if (countdownArrived) {
+            void sendRevealAction("START");
+          }
         } else if (phase === "MYSTERY") {
           void sendRevealAction("REVEAL_CURRENT");
         } else if (effectiveRevealed) {
@@ -295,7 +307,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [snapshot, countdownCompletedForAt, sendRevealAction]);
+  }, [snapshot, countdownCompletedForAt, countdownArrived, sendRevealAction]);
 
   async function handleUnlockOrganizer(e: React.FormEvent) {
     e.preventDefault();
@@ -649,7 +661,10 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     </p>
                   )}
 
-                  <ChristmasCountdown eventDate={event.eventDate} />
+                  <ChristmasCountdown
+                    targetIso={event.startsAt}
+                    onStatusChange={setCountdownArrived}
+                  />
 
                   <div className="my-5 flex items-center justify-center gap-3">
                     <span className="animate-rule-draw delay-225 h-0.5 w-14 rounded-full bg-gold-500" />
@@ -719,16 +734,34 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     <div className="mt-8 flex flex-col items-center gap-3">
                       <button
                         type="button"
-                        disabled={busyAction}
+                        disabled={busyAction || !countdownArrived}
                         onClick={() => void sendRevealAction("START")}
-                        className="btn-letterpress inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-crimson-700 bg-crimson-600 px-8 py-4 text-sm font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-60"
+                        className={`btn-letterpress inline-flex items-center gap-2.5 rounded-full border px-8 py-4 text-sm font-bold tracking-wider uppercase ${
+                          countdownArrived
+                            ? "cursor-pointer border-crimson-700 bg-crimson-600 text-cream-50 hover:bg-crimson-500 disabled:opacity-60"
+                            : "cursor-not-allowed border-cream-300 bg-cream-200 text-ink-600"
+                        }`}
                       >
-                        <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
-                        <span>Comenzar la revelación</span>
+                        {countdownArrived ? (
+                          <ChristmasStar className="h-4 w-4 text-gold-300 animate-star-twinkle" />
+                        ) : (
+                          <UiIcon name="lock" className="h-4 w-4 text-ink-600" />
+                        )}
+                        <span>
+                          {countdownArrived
+                            ? "Comenzar la revelación"
+                            : "Disponible cuando llegue a cero"}
+                        </span>
                       </button>
+                      {actionError && (
+                        <p className="text-xs font-semibold text-crimson-600">
+                          {actionError}
+                        </p>
+                      )}
                       <p className="text-xs text-ink-600">
-                        Tip: dale Play a la música navideña arriba y muestra el
-                        QR para conectar todos los celulares.
+                        {countdownArrived
+                          ? "Tip: dale Play a la música navideña arriba y muestra el QR para conectar todos los celulares."
+                          : "El juego está bloqueado hasta que el cronómetro termine. Si necesitas cambiar la hora de inicio, puedes ajustarla en Admin."}
                       </p>
                     </div>
                   ) : (
@@ -1001,15 +1034,28 @@ export function LiveRevealRoom({ code }: { code: string }) {
                 {displayPhase === "LOBBY" && (
                   <button
                     type="button"
-                    disabled={busyAction}
+                    disabled={busyAction || !countdownArrived}
                     onClick={() => void sendRevealAction("START")}
-                    className="btn-letterpress group inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-crimson-600 px-7 py-3 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500 disabled:opacity-50"
+                    className={`btn-letterpress group inline-flex items-center gap-2 rounded-full border px-7 py-3 text-xs font-bold tracking-wider uppercase ${
+                      countdownArrived
+                        ? "cursor-pointer border-gold-500 bg-crimson-600 text-cream-50 hover:bg-crimson-500 disabled:opacity-50"
+                        : "cursor-not-allowed border-cream-50/20 bg-pine-900 text-cream-200/60"
+                    }`}
                   >
-                    <span>Empezar revelación</span>
-                    <UiIcon
-                      name="arrowRight"
-                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
-                    />
+                    {!countdownArrived && (
+                      <UiIcon name="lock" className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {countdownArrived
+                        ? "Empezar revelación"
+                        : "Esperando al cronómetro"}
+                    </span>
+                    {countdownArrived && (
+                      <UiIcon
+                        name="arrowRight"
+                        className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                      />
+                    )}
                   </button>
                 )}
 
