@@ -38,7 +38,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Baile Ruso — Kazachok",
     subtitle: "Video de referencia · 20 segundos",
     youtubeId: "ExkOmNpzFeU",
-    startSec: 8,
+    startSec: 0,
     durationSec: 20,
     dareText:
       "Baila como ruso (Kazachok) durante 20 segundos con brazos cruzados y patadas siguiendo el video de referencia.",
@@ -51,7 +51,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Caporales — Baile boliviano",
     subtitle: "Video de referencia · 20 segundos",
     youtubeId: "d7WdLt54AUI",
-    startSec: 12,
+    startSec: 0,
     durationSec: 20,
     dareText:
       "Baila Caporales (baile boliviano) durante 20 segundos sacando los pasos del video de referencia.",
@@ -64,7 +64,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Moonwalk — Michael Jackson",
     subtitle: "Video de referencia · 15 segundos",
     youtubeId: "pDTvqS2GMVo",
-    startSec: 15,
+    startSec: 0,
     durationSec: 15,
     dareText:
       "Cruza el salón haciendo el Moonwalk de Michael Jackson durante 15 segundos y cierra con una pose clásica.",
@@ -77,7 +77,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Cuarteto Cordobés",
     subtitle: "Video de referencia · 20 segundos",
     youtubeId: "S4S-dh-3yvk",
-    startSec: 15,
+    startSec: 0,
     durationSec: 20,
     dareText:
       "Tira tus mejores pasos de cuarteto cordobés durante 20 segundos siguiendo el video de referencia.",
@@ -90,7 +90,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "La Macarena sin reírse",
     subtitle: "Video de referencia · 20 segundos",
     youtubeId: "Fwyjebzy7Rs",
-    startSec: 20,
+    startSec: 0,
     durationSec: 20,
     dareText:
       "Baila la coreografía de La Macarena durante 20 segundos mirando serio a la mesa; si te ríes, repites el giro final.",
@@ -185,7 +185,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Base Boom Bap 90 BPM — Freestyle navideño",
     subtitle: "Base instrumental · 25 segundos",
     youtubeId: "kQ4Vp-4ucos",
-    startSec: 12,
+    startSec: 0,
     durationSec: 25,
     dareText:
       "Improvisa un freestyle navideño durante 25 segundos sobre la base de rap hablando de la familia, la comida y los regalos.",
@@ -198,7 +198,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "BZRP Music Session en vivo",
     subtitle: "Base estilo BZRP · 25 segundos",
     youtubeId: "me1f0Q4H4Ag",
-    startSec: 15,
+    startSec: 0,
     durationSec: 25,
     dareText:
       "Siéntate en una silla como en una BZRP Music Session y tira 25 segundos de freestyle dedicado a la persona que tienes enfrente.",
@@ -211,7 +211,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Batalla de Gallos — Rap de sobremesa",
     subtitle: "Base de batalla · 20 segundos",
     youtubeId: "SZJy7rJPQUI",
-    startSec: 14,
+    startSec: 0,
     durationSec: 20,
     dareText:
       "Tira rimas durante 20 segundos sobre la base de batalla nombrando al menos a 3 personas de la mesa sin perder el ritmo.",

@@ -14,9 +14,9 @@ export function DareVideoPlayer({
   tvMode = false,
   dareStartedAt = null,
   mediaState = null,
+  serverOffsetMs = 0,
   isOrganizer = false,
   busy = false,
-  isProjectingTv = false,
   onSyncMedia,
   onStartTvMedia,
   onStopTvMedia,
@@ -26,6 +26,7 @@ export function DareVideoPlayer({
   tvMode?: boolean;
   dareStartedAt?: string | null;
   mediaState?: DareMediaState | null;
+  serverOffsetMs?: number;
   isOrganizer?: boolean;
   busy?: boolean;
   isProjectingTv?: boolean;
@@ -40,28 +41,32 @@ export function DareVideoPlayer({
 }) {
   const isHostMode = isOrganizer && !tvMode;
 
-  // TV iframe refs
-  const tvIframeRef = useRef<HTMLIFrameElement | null>(null);
-  const lastAppliedKeyRef = useRef<string>("");
+  // TV YT.Player refs
+  const tvContainerRef = useRef<HTMLDivElement | null>(null);
+  const tvPlayerRef = useRef<YTPlayer | null>(null);
+  const tvReadyRef = useRef(false);
+  const tvLastAppliedKeyRef = useRef<string>("");
 
   // Host YT.Player refs
   const hostContainerRef = useRef<HTMLDivElement | null>(null);
   const hostPlayerRef = useRef<YTPlayer | null>(null);
   const playerReadyRef = useRef(false);
   const isPlayingRef = useRef(false);
-  const lastReportedTimeRef = useRef<number>(challenge.startSec);
+  const lastReportedTimeRef = useRef<number>(0);
 
-  // User mute override (null = auto-follow isProjectingTv so laptop mutes automatically when casting)
+  // Host laptop defaults to muted so audio plays on the TV instead of echoing on the laptop
   const [userMuteOverride, setUserMuteOverride] = useState<boolean | null>(
     null
   );
-  const effectiveMuted = userMuteOverride ?? Boolean(isProjectingTv);
+  const effectiveMuted = userMuteOverride ?? true;
   const effectiveMutedRef = useRef(effectiveMuted);
 
   const captionsOn = Boolean(mediaState?.captions);
   const captionsRef = useRef(captionsOn);
   const fullscreenOn = Boolean(mediaState?.fullscreen);
   const fullscreenRef = useRef(fullscreenOn);
+  const mediaStateRef = useRef<DareMediaState | null>(mediaState);
+  const serverOffsetRef = useRef(serverOffsetMs);
   const onSyncMediaRef = useRef(onSyncMedia);
 
   useEffect(() => {
@@ -71,6 +76,14 @@ export function DareVideoPlayer({
   useEffect(() => {
     fullscreenRef.current = fullscreenOn;
   }, [fullscreenOn]);
+
+  useEffect(() => {
+    mediaStateRef.current = mediaState;
+  }, [mediaState]);
+
+  useEffect(() => {
+    serverOffsetRef.current = serverOffsetMs;
+  }, [serverOffsetMs]);
 
   useEffect(() => {
     onSyncMediaRef.current = onSyncMedia;
@@ -95,6 +108,39 @@ export function DareVideoPlayer({
     holidayMusicBox.stop();
   }, [challenge.id]);
 
+  // Helper to apply a DareMediaState onto the TV YT.Player with server-clock compensation
+  const applyRemoteStateToTv = useCallback((state: DareMediaState) => {
+    const player = tvPlayerRef.current;
+    if (!tvReadyRef.current || !player) return;
+
+    let targetSec = Math.max(0, Math.round(state.positionSec));
+    if (state.playing && state.updatedAt) {
+      const updatedMs = new Date(state.updatedAt).getTime();
+      if (!Number.isNaN(updatedMs)) {
+        const alignedNow = Date.now() + serverOffsetRef.current;
+        const elapsed = Math.min(
+          Math.max(0, (alignedNow - updatedMs) / 1000),
+          3
+        );
+        targetSec = Math.max(0, Math.round(state.positionSec + elapsed));
+      }
+    }
+
+    try {
+      const currentTvTime = Math.max(0, player.getCurrentTime());
+      if (Math.abs(currentTvTime - targetSec) > 1.2) {
+        player.seekTo(targetSec, true);
+      }
+      if (state.playing) {
+        player.playVideo();
+      } else {
+        player.pauseVideo();
+      }
+    } catch {
+      // Ignore transient YouTube player state errors
+    }
+  }, []);
+
   // Host mode: mount real YouTube IFrame API player and mirror play/pause/seek live to TV
   useEffect(() => {
     if (!isHostMode || !hostContainerRef.current) return;
@@ -110,7 +156,7 @@ export function DareVideoPlayer({
 
     playerReadyRef.current = false;
     isPlayingRef.current = false;
-    lastReportedTimeRef.current = challenge.startSec;
+    lastReportedTimeRef.current = 0;
 
     void loadYouTubeIframeApi()
       .then((YT) => {
@@ -122,10 +168,13 @@ export function DareVideoPlayer({
           width: "100%",
           height: "100%",
           playerVars: {
-            start: challenge.startSec,
+            enablejsapi: 1,
+            origin: window.location.origin,
+            start: 0,
             rel: 0,
             modestbranding: 1,
             playsinline: 1,
+            mute: effectiveMutedRef.current ? 1 : 0,
             cc_load_policy: captionsRef.current ? 1 : 0,
             cc_lang_pref: "es",
           },
@@ -154,6 +203,13 @@ export function DareVideoPlayer({
               const roundedPos = Math.floor(currentPos);
 
               if (state === YT.PlayerState.PLAYING) {
+                if (effectiveMutedRef.current) {
+                  try {
+                    event.target.mute();
+                  } catch {
+                    // Ignore
+                  }
+                }
                 isPlayingRef.current = true;
                 lastReportedTimeRef.current = currentPos;
                 onSyncMediaRef.current?.({
@@ -224,7 +280,84 @@ export function DareVideoPlayer({
       hostPlayerRef.current = null;
       container.innerHTML = "";
     };
-  }, [isHostMode, challenge.id, challenge.youtubeId, challenge.startSec]);
+  }, [isHostMode, challenge.id, challenge.youtubeId]);
+
+  // TV mode: mount real YT.Player so play/pause/seek commands are reliable (only remount on challenge/captions change)
+  useEffect(() => {
+    if (!tvMode || !tvContainerRef.current) return;
+
+    let cancelled = false;
+    const container = tvContainerRef.current;
+
+    const targetDiv = document.createElement("div");
+    targetDiv.className = "h-full w-full";
+    container.innerHTML = "";
+    container.appendChild(targetDiv);
+
+    tvReadyRef.current = false;
+    tvLastAppliedKeyRef.current = "";
+
+    void loadYouTubeIframeApi()
+      .then((YT) => {
+        if (cancelled) return;
+
+        const player = new YT.Player(targetDiv, {
+          videoId: challenge.youtubeId,
+          host: "https://www.youtube-nocookie.com",
+          width: "100%",
+          height: "100%",
+          playerVars: {
+            enablejsapi: 1,
+            origin: window.location.origin,
+            start: 0,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            mute: 0,
+            cc_load_policy: captionsOn ? 1 : 0,
+            cc_lang_pref: "es",
+          },
+          events: {
+            onReady: (event) => {
+              if (cancelled) return;
+              tvReadyRef.current = true;
+              tvPlayerRef.current = event.target;
+              const currentMedia = mediaStateRef.current;
+              if (currentMedia) {
+                tvLastAppliedKeyRef.current = `${currentMedia.updatedAt}-${currentMedia.playing}-${currentMedia.positionSec}`;
+                applyRemoteStateToTv(currentMedia);
+              }
+            },
+          },
+        });
+
+        tvPlayerRef.current = player;
+      })
+      .catch(() => {
+        // Silently ignore if script fails to load
+      });
+
+    return () => {
+      cancelled = true;
+      tvReadyRef.current = false;
+      try {
+        tvPlayerRef.current?.destroy();
+      } catch {
+        // Ignore teardown errors
+      }
+      tvPlayerRef.current = null;
+      container.innerHTML = "";
+    };
+  }, [tvMode, challenge.id, challenge.youtubeId, captionsOn, applyRemoteStateToTv]);
+
+  // Apply incoming mediaState changes to TV YT.Player without reloading
+  useEffect(() => {
+    if (!tvMode || !mediaState || !tvReadyRef.current) return;
+    const key = `${mediaState.updatedAt}-${mediaState.playing}-${mediaState.positionSec}`;
+    if (tvLastAppliedKeyRef.current === key) return;
+    tvLastAppliedKeyRef.current = key;
+    applyRemoteStateToTv(mediaState);
+  }, [tvMode, mediaState, applyRemoteStateToTv]);
 
   // Mirror laptop fullscreen enter/exit straight onto the TV video stage
   useEffect(() => {
@@ -254,50 +387,8 @@ export function DareVideoPlayer({
     };
   }, [isHostMode]);
 
-  // TV mode: postMessage sync without reloading iframe on play/pause/seek
-  const sendYtCommandToTv = useCallback(
-    (func: string, args: unknown[] = []) => {
-      tvIframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: "command", func, args }),
-        "*"
-      );
-    },
-    []
-  );
-
-  const applyRemoteStateToTv = useCallback(
-    (state: DareMediaState) => {
-      let targetSec = Math.max(0, Math.round(state.positionSec));
-      if (state.playing && state.updatedAt) {
-        const updatedMs = new Date(state.updatedAt).getTime();
-        if (!Number.isNaN(updatedMs)) {
-          const elapsed = Math.max(0, (Date.now() - updatedMs) / 1000);
-          targetSec = Math.round(state.positionSec + Math.min(elapsed, 8));
-        }
-      }
-      sendYtCommandToTv("seekTo", [targetSec, true]);
-      sendYtCommandToTv(state.playing ? "playVideo" : "pauseVideo");
-    },
-    [sendYtCommandToTv]
-  );
-
-  useEffect(() => {
-    if (!tvMode || !mediaState) return;
-    const key = `${mediaState.updatedAt}-${mediaState.playing}-${mediaState.positionSec}`;
-    if (lastAppliedKeyRef.current === key) return;
-    lastAppliedKeyRef.current = key;
-    applyRemoteStateToTv(mediaState);
-  }, [tvMode, mediaState, applyRemoteStateToTv]);
-
-  const handleTvIframeLoad = useCallback(() => {
-    if (!tvMode || !mediaState) return;
-    setTimeout(() => {
-      applyRemoteStateToTv(mediaState);
-    }, 250);
-  }, [tvMode, mediaState, applyRemoteStateToTv]);
-
   function getHostCurrentPosition(): number {
-    let pos = mediaState?.positionSec ?? challenge.startSec;
+    let pos = mediaState?.positionSec ?? 0;
     if (playerReadyRef.current && hostPlayerRef.current) {
       try {
         pos = Math.max(0, Math.floor(hostPlayerRef.current.getCurrentTime()));
@@ -336,15 +427,9 @@ export function DareVideoPlayer({
     });
   }
 
-  const isPlaying = Boolean(mediaState?.playing);
-  const initialStartSec = Math.floor(
-    mediaState ? mediaState.positionSec : challenge.startSec
-  );
   const captionsFlag = captionsOn ? 1 : 0;
-  const tvEmbedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?enablejsapi=1&cc_load_policy=${captionsFlag}&cc_lang_pref=es&rel=0&modestbranding=1&playsinline=1&autoplay=${isPlaying ? 1 : 0}&mute=0&start=${initialStartSec}`;
-  const guestEmbedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?start=${challenge.startSec}&rel=0&modestbranding=1&playsinline=1&cc_load_policy=${captionsFlag}&cc_lang_pref=es`;
-  const watchUrl = `https://www.youtube.com/watch?v=${challenge.youtubeId}&t=${challenge.startSec}s`;
-  const tvIframeKey = `${challenge.id}-${captionsOn ? "cc1" : "cc0"}`;
+  const guestEmbedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?start=0&rel=0&modestbranding=1&playsinline=1&cc_load_policy=${captionsFlag}&cc_lang_pref=es`;
+  const watchUrl = `https://www.youtube.com/watch?v=${challenge.youtubeId}`;
 
   const kindBadgeLabel =
     challenge.kind === "KARAOKE_VIDEO"
@@ -395,7 +480,7 @@ export function DareVideoPlayer({
         <p className="mt-2 text-xs text-cream-200/85">{challenge.tip}</p>
       )}
 
-      {/* Compact Host Mirror Status & Audio/Subtitle Toggles */}
+      {/* Compact Host Mirror Status & Audio/Subtitle/Fullscreen Toggles */}
       {isHostMode && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-500/50 bg-pine-950 px-3.5 py-2.5">
           <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-gold-300">
@@ -426,9 +511,8 @@ export function DareVideoPlayer({
 
             <button
               type="button"
-              disabled={busy}
               onClick={handleToggleSubtitles}
-              className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase transition-colors disabled:opacity-50 ${
+              className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase transition-colors ${
                 captionsOn
                   ? "border-gold-300 bg-crimson-600 text-cream-50 hover:bg-crimson-500"
                   : "border-cream-50/25 bg-pine-900 text-cream-200 hover:bg-pine-800"
@@ -439,9 +523,8 @@ export function DareVideoPlayer({
 
             <button
               type="button"
-              disabled={busy}
               onClick={handleToggleTvFullscreen}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase transition-colors disabled:opacity-50 ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase transition-colors ${
                 fullscreenOn
                   ? "border-gold-300 bg-gold-500 text-pine-950 hover:bg-gold-300"
                   : "border-cream-50/25 bg-pine-900 text-cream-200 hover:bg-pine-800"
@@ -460,7 +543,7 @@ export function DareVideoPlayer({
       <div
         className={
           tvMode && fullscreenOn
-            ? "fixed inset-0 z-50 h-screen w-screen rounded-none border-0 bg-pine-950"
+            ? "fixed inset-0 z-50 flex h-screen w-screen items-center justify-center bg-pine-950"
             : `overflow-hidden rounded-xl border border-gold-500/50 bg-pine-950 ${
                 compact ? "mt-2.5" : "mt-3"
               }`
@@ -479,16 +562,9 @@ export function DareVideoPlayer({
               className="absolute inset-0 h-full w-full"
             />
           ) : tvMode ? (
-            <iframe
-              ref={tvIframeRef}
-              key={tvIframeKey}
-              src={tvEmbedUrl}
-              title={challenge.title}
-              loading="lazy"
-              onLoad={handleTvIframeLoad}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              className="absolute inset-0 h-full w-full border-0"
+            <div
+              ref={tvContainerRef}
+              className="absolute inset-0 h-full w-full"
             />
           ) : (
             <iframe
@@ -504,7 +580,7 @@ export function DareVideoPlayer({
         </div>
       </div>
 
-      {/* Unified countdown stopwatch synced directly with TV */}
+      {/* Unified countdown stopwatch synced directly with TV (independent from video) */}
       <TimedDareStopwatch
         key={`${challenge.id}-${challenge.durationSec}-${dareStartedAt ?? "idle"}`}
         seconds={challenge.durationSec}

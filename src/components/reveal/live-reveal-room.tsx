@@ -59,6 +59,7 @@ export function LiveRevealRoom({
 
   // Server clock alignment for exact simultaneous reveal across TV & phones
   const serverOffsetRef = useRef<number>(0);
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
   const [countdownSecondsLeft, setCountdownSecondsLeft] = useState<number | null>(
     null
   );
@@ -106,7 +107,9 @@ export function LiveRevealRoom({
 
       const data = (await response.json()) as LiveRoomSnapshot;
       const serverTime = new Date(data.serverNow).getTime();
-      serverOffsetRef.current = serverTime - Date.now();
+      const offset = serverTime - Date.now();
+      serverOffsetRef.current = offset;
+      setServerOffsetMs(offset);
 
       setSnapshot(data);
       setSyncError(null);
@@ -142,7 +145,9 @@ export function LiveRevealRoom({
         const data = (await response.json()) as LiveRoomSnapshot;
         if (!active) return;
         const serverTime = new Date(data.serverNow).getTime();
-        serverOffsetRef.current = serverTime - Date.now();
+        const offset = serverTime - Date.now();
+        serverOffsetRef.current = offset;
+        setServerOffsetMs(offset);
         setSnapshot(data);
         setSyncError(null);
         setLoading(false);
@@ -280,8 +285,9 @@ export function LiveRevealRoom({
         );
         if (res.ok) {
           const updated = (await res.json()) as LiveRoomSnapshot;
-          serverOffsetRef.current =
-            new Date(updated.serverNow).getTime() - Date.now();
+          const offset = new Date(updated.serverNow).getTime() - Date.now();
+          serverOffsetRef.current = offset;
+          setServerOffsetMs(offset);
           setSnapshot(updated);
         } else {
           const errData = (await res.json().catch(() => null)) as {
@@ -296,6 +302,37 @@ export function LiveRevealRoom({
       }
     },
     [busyAction, code, soundEnabled]
+  );
+
+  // Dedicated non-blocking media sync so rapid play/seek/fullscreen updates never drop
+  const syncMediaState = useCallback(
+    async (mediaState: {
+      playing: boolean;
+      positionSec: number;
+      captions: boolean;
+      fullscreen?: boolean;
+    }) => {
+      try {
+        const res = await fetch(
+          `/api/events/${encodeURIComponent(code)}/reveal`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "SYNC_MEDIA", mediaState }),
+          }
+        );
+        if (res.ok) {
+          const updated = (await res.json()) as LiveRoomSnapshot;
+          const offset = new Date(updated.serverNow).getTime() - Date.now();
+          serverOffsetRef.current = offset;
+          setServerOffsetMs(offset);
+          setSnapshot(updated);
+        }
+      } catch {
+        // Transient network hiccup; next host event or poll will resync
+      }
+    },
+    [code]
   );
 
   // Keyboard shortcuts for TV / presentation organizer mode
@@ -510,6 +547,9 @@ export function LiveRevealRoom({
   const isLastStep =
     event.currentStepIndex >= event.totalParticipants - 1 &&
     event.totalParticipants > 0;
+
+  const isTvFullscreenActive =
+    tvMode && Boolean(event.mediaState?.fullscreen);
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-pine-900 text-cream-50">
@@ -769,9 +809,9 @@ export function LiveRevealRoom({
 
       {/* Main Stage */}
       <main
-        className={`relative z-10 mx-auto flex w-full flex-1 flex-col items-center justify-center px-4 pt-2 pb-6 sm:px-6 ${
-          tvMode ? "max-w-[96vw] sm:pb-6" : "max-w-6xl sm:pb-10"
-        }`}
+        className={`relative mx-auto flex w-full flex-1 flex-col items-center justify-center px-4 pt-2 pb-6 sm:px-6 ${
+          isTvFullscreenActive ? "z-50" : "z-10"
+        } ${tvMode ? "max-w-[96vw] sm:pb-6" : "max-w-6xl sm:pb-10"}`}
       >
         <div
           className={`grid w-full items-center gap-8 ${
@@ -1093,13 +1133,14 @@ export function LiveRevealRoom({
                     tvMode={tvMode}
                     dareStartedAt={event.dareStartedAt}
                     mediaState={event.mediaState}
+                    serverOffsetMs={serverOffsetMs}
                     isProjectingTv={isProjectingTv}
                     busy={busyAction}
                     onRevealClick={() => void sendRevealAction("REVEAL_CURRENT")}
                     onRerollDare={() => void sendRevealAction("REROLL_DARE")}
                     onStartTvMedia={() => void sendRevealAction("START_DARE_MEDIA")}
                     onStopTvMedia={() => void sendRevealAction("STOP_DARE_MEDIA")}
-                    onSyncMedia={(next) => void sendRevealAction("SYNC_MEDIA", next)}
+                    onSyncMedia={(next) => void syncMediaState(next)}
                   />
 
                   {/* Rounded Progress Indicator Pills */}

@@ -41,6 +41,7 @@ interface RevealEnvelopeProps {
   tvMode?: boolean;
   dareStartedAt?: string | null;
   mediaState?: DareMediaState | null;
+  serverOffsetMs?: number;
   isProjectingTv?: boolean;
   busy?: boolean;
   onRevealClick?: () => void;
@@ -158,6 +159,7 @@ export function RevealEnvelope({
   tvMode = false,
   dareStartedAt = null,
   mediaState = null,
+  serverOffsetMs = 0,
   isProjectingTv = false,
   busy = false,
   onRevealClick,
@@ -345,12 +347,17 @@ export function RevealEnvelope({
 
     // Dedicated 16:9 widescreen TV layout so turn + dare + YouTube video fit big on a living-room TV with zero scroll
     if (tvMode && (videoChallenge || karaokeSong)) {
+      const isTvVideoFullscreen = Boolean(mediaState?.fullscreen);
       return (
         <div
           key={`dare-stage-tv-${stepNumber}`}
-          className="animate-editorial-scale relative mx-auto w-full max-w-[94vw] xl:max-w-[1680px]"
+          className="relative mx-auto w-full max-w-[94vw] xl:max-w-[1680px]"
         >
-          <article className="overflow-hidden rounded-3xl border-2 border-gold-500 bg-cream-50 text-ink-900 shadow-2xl">
+          <article
+            className={`rounded-3xl border-2 border-gold-500 bg-cream-50 text-ink-900 shadow-2xl ${
+              isTvVideoFullscreen ? "" : "overflow-hidden"
+            }`}
+          >
             <AirmailStripeBar />
 
             <div className="grid grid-cols-1 items-center gap-6 px-6 py-5 sm:px-8 sm:py-6 lg:grid-cols-12">
@@ -415,6 +422,7 @@ export function RevealEnvelope({
                     tvMode
                     dareStartedAt={dareStartedAt}
                     mediaState={mediaState}
+                    serverOffsetMs={serverOffsetMs}
                   />
                 )}
                 {karaokeSong && (
@@ -513,6 +521,7 @@ export function RevealEnvelope({
                     tvMode={tvMode}
                     dareStartedAt={dareStartedAt}
                     mediaState={mediaState}
+                    serverOffsetMs={serverOffsetMs}
                     isOrganizer={isOrganizer}
                     isProjectingTv={isProjectingTv}
                     busy={busy}
