@@ -93,8 +93,8 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     startSec: 0,
     durationSec: 20,
     dareText:
-      "Baila la coreografía de La Macarena durante 20 segundos mirando serio a la mesa; si te ríes, repites el giro final.",
-    tip: "Prohibido tentar a la risa antes de terminar la vuelta.",
+      "Elige a 2 personas de la mesa para que te acompañen y bailen juntos la coreografía de La Macarena durante 20 segundos mirando serios (como en el video de a 3); si alguien se ríe, repiten el giro final.",
+    tip: "Son 3 en el video: arma el trío y prohíbanse tentar antes de terminar la vuelta.",
   },
 
   // === 7-12: KARAOKES DE 30 SEGUNDOS CON LETRA ===

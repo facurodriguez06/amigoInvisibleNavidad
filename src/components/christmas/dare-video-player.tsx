@@ -8,6 +8,21 @@ import { loadYouTubeIframeApi, type YTPlayer } from "@/lib/youtube/iframe-api";
 import { TimedDareStopwatch } from "./karaoke-player";
 import { ChristmasStar, UiIcon } from "./ornaments";
 
+function applyCaptionsSetting(player: YTPlayer, enabled: boolean) {
+  try {
+    if (enabled) {
+      player.loadModule?.("captions");
+      player.setOption?.("captions", "track", { languageCode: "es" });
+    } else {
+      player.setOption?.("captions", "track", {});
+      player.unloadModule?.("captions");
+      player.unloadModule?.("cc");
+    }
+  } catch {
+    // Ignore transient YouTube caption module errors
+  }
+}
+
 export function DareVideoPlayer({
   challenge,
   compact = false,
@@ -117,6 +132,8 @@ export function DareVideoPlayer({
     const player = tvPlayerRef.current;
     if (!tvReadyRef.current || !player) return;
 
+    applyCaptionsSetting(player, state.captions);
+
     // Never seek/pause an unstarted player: doing so replaces YouTube's thumbnail with a solid black frame
     if (!state.playing && !tvHasStartedRef.current) {
       return;
@@ -210,6 +227,7 @@ export function DareVideoPlayer({
                   // Ignore
                 }
               }
+              applyCaptionsSetting(event.target, captionsRef.current);
             },
             onStateChange: (event) => {
               if (cancelled) return;
@@ -230,6 +248,7 @@ export function DareVideoPlayer({
                     // Ignore
                   }
                 }
+                applyCaptionsSetting(event.target, captionsRef.current);
                 isPlayingRef.current = true;
                 lastReportedTimeRef.current = currentPos;
                 onSyncMediaRef.current?.({
@@ -336,7 +355,7 @@ export function DareVideoPlayer({
             controls: 0,
             disablekb: 1,
             mute: 0,
-            cc_load_policy: captionsOn ? 1 : 0,
+            cc_load_policy: captionsRef.current ? 1 : 0,
             cc_lang_pref: "es",
           },
           events: {
@@ -351,6 +370,7 @@ export function DareVideoPlayer({
               } catch {
                 // Ignore
               }
+              applyCaptionsSetting(event.target, captionsRef.current);
               // Seed last applied key with whatever stale state was in DB on load so TV never auto-plays on reload
               const currentMedia = mediaStateRef.current;
               if (currentMedia) {
@@ -365,6 +385,7 @@ export function DareVideoPlayer({
                 } catch {
                   // Ignore
                 }
+                applyCaptionsSetting(event.target, captionsRef.current);
               }
             },
             onError: () => {
@@ -394,14 +415,17 @@ export function DareVideoPlayer({
       tvPlayerRef.current = null;
       container.innerHTML = "";
     };
-  }, [
-    tvMode,
-    challenge.id,
-    challenge.youtubeId,
-    captionsOn,
-    reloadId,
-    applyRemoteStateToTv,
-  ]);
+  }, [tvMode, challenge.id, challenge.youtubeId, reloadId]);
+
+  // Toggle YouTube captions live without reloading host or TV iframe
+  useEffect(() => {
+    if (isHostMode && playerReadyRef.current && hostPlayerRef.current) {
+      applyCaptionsSetting(hostPlayerRef.current, captionsOn);
+    }
+    if (tvMode && tvReadyRef.current && tvPlayerRef.current) {
+      applyCaptionsSetting(tvPlayerRef.current, captionsOn);
+    }
+  }, [captionsOn, isHostMode, tvMode]);
 
   // TV guard: never let the browser/YouTube put the TV page in native fullscreen on its own
   useEffect(() => {

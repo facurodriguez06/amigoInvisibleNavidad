@@ -4,6 +4,9 @@ export interface YTPlayer {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   setPlaybackQuality(quality: string): void;
+  loadModule?(moduleName: string): void;
+  unloadModule?(moduleName: string): void;
+  setOption?(moduleName: string, option: string, value: unknown): void;
   mute(): void;
   unMute(): void;
   destroy(): void;
