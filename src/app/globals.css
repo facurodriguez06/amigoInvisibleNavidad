@@ -628,3 +628,13 @@
     clip-path: none !important;
   }
 }
+
+/* TV projection: no decorative motion so weak Chromecast / Smart TV renderers stay stable during video */
+.tv-lite *,
+.tv-lite *::before,
+.tv-lite *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+}

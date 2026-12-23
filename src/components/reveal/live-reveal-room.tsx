@@ -628,12 +628,16 @@ export function LiveRevealRoom({
     tvMode && Boolean(event.mediaState?.fullscreen);
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-pine-900 text-cream-50">
+    <div
+      className={`relative flex min-h-screen flex-col overflow-x-hidden bg-pine-900 text-cream-50 ${
+        tvMode ? "tv-lite" : ""
+      }`}
+    >
       {/* 60fps Flat Geometric Snowfall (disabled in TV mode to keep Chromecast smooth) */}
       {!tvMode && <SnowfallCanvas density={46} tone="dark" />}
 
       {/* 60fps Flat Paper Confetti & Gold Star Burst on Every Reveal */}
-      <CelebrationBurstCanvas triggerKey={burstKey} />
+      {(!tvMode || burstKey) && <CelebrationBurstCanvas triggerKey={burstKey} />}
 
       {/* Lush pine boughs + interactive baubles anchored to the top garland (scroll naturally with the page) */}
       <PineBoughCorner className="pointer-events-none absolute top-14 left-0 z-0 hidden h-32 w-48 lg:block" />

@@ -49,6 +49,7 @@ export function DareVideoPlayer({
   const tvHasStartedRef = useRef(false);
   const tvLastAppliedKeyRef = useRef<string>("");
   const autoRetryCountRef = useRef(0);
+  const watchdogRestartsRef = useRef(0);
   const [tvError, setTvError] = useState(false);
   const [localReloadKey, setLocalReloadKey] = useState(0);
 
@@ -117,6 +118,7 @@ export function DareVideoPlayer({
   // Reset auto-retry counter when switching video or triggered by host reload
   useEffect(() => {
     autoRetryCountRef.current = 0;
+    watchdogRestartsRef.current = 0;
   }, [challenge.id, reloadId]);
 
   // Helper to apply a DareMediaState onto the TV YT.Player with server-clock compensation
@@ -341,6 +343,8 @@ export function DareVideoPlayer({
             playsinline: 1,
             iv_load_policy: 3,
             fs: 0,
+            controls: 0,
+            disablekb: 1,
             mute: 0,
             cc_load_policy: captionsOn ? 1 : 0,
             cc_lang_pref: "es",
@@ -351,10 +355,26 @@ export function DareVideoPlayer({
               tvReadyRef.current = true;
               tvPlayerRef.current = event.target;
               setTvError(false);
+              try {
+                // Lower decode load so weak Chromecast / Smart TV renderers do not crash
+                event.target.setPlaybackQuality("large");
+              } catch {
+                // Ignore
+              }
               const currentMedia = mediaStateRef.current;
               if (currentMedia) {
                 tvLastAppliedKeyRef.current = `${currentMedia.updatedAt}-${currentMedia.playing}-${currentMedia.positionSec}`;
                 applyRemoteStateToTv(currentMedia);
+              }
+            },
+            onStateChange: (event) => {
+              if (cancelled) return;
+              if (event.data === YT.PlayerState.PLAYING) {
+                try {
+                  event.target.setPlaybackQuality("large");
+                } catch {
+                  // Ignore
+                }
               }
             },
             onError: () => {
@@ -405,6 +425,53 @@ export function DareVideoPlayer({
     localReloadKey,
     applyRemoteStateToTv,
   ]);
+
+  // TV guard 1: never let the browser/YouTube put the TV page in native fullscreen on its own
+  useEffect(() => {
+    if (!tvMode) return;
+    const handleFs = () => {
+      if (document.fullscreenElement && !mediaStateRef.current?.fullscreen) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+    };
+    document.addEventListener("fullscreenchange", handleFs);
+    return () => document.removeEventListener("fullscreenchange", handleFs);
+  }, [tvMode]);
+
+  // TV guard 2: watchdog remounts the player if it should be playing but the clock is frozen (crashed iframe)
+  useEffect(() => {
+    if (!tvMode) return;
+    let lastT = -1;
+    let stalled = 0;
+    const id = setInterval(() => {
+      const st = mediaStateRef.current;
+      const player = tvPlayerRef.current;
+      if (!st?.playing || !tvReadyRef.current || !player) {
+        lastT = -1;
+        stalled = 0;
+        return;
+      }
+      let t = -1;
+      try {
+        t = player.getCurrentTime();
+      } catch {
+        // Dead iframe: treated as stalled
+      }
+      if (Math.abs(t - lastT) < 0.2) {
+        stalled += 1;
+      } else {
+        stalled = 0;
+      }
+      lastT = t;
+      if (stalled >= 3 && watchdogRestartsRef.current < 3) {
+        watchdogRestartsRef.current += 1;
+        stalled = 0;
+        lastT = -1;
+        setLocalReloadKey((k) => k + 1);
+      }
+    }, 3000);
+    return () => clearInterval(id);
+  }, [tvMode]);
 
   // Apply incoming mediaState changes to TV YT.Player without reloading
   useEffect(() => {

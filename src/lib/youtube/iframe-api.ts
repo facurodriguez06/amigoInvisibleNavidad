@@ -3,6 +3,7 @@ export interface YTPlayer {
   pauseVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
+  setPlaybackQuality(quality: string): void;
   mute(): void;
   unMute(): void;
   destroy(): void;
