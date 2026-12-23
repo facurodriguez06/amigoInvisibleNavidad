@@ -18,6 +18,7 @@ export interface DareMediaState {
   positionSec: number;
   captions: boolean;
   fullscreen?: boolean;
+  reloadId?: string;
   sfx?: {
     kind: OrnamentSfxKind;
     index: number;

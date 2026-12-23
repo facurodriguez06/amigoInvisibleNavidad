@@ -53,6 +53,7 @@ interface RevealEnvelopeProps {
     positionSec: number;
     captions: boolean;
     fullscreen?: boolean;
+    reloadId?: string;
   }) => void;
 }
 

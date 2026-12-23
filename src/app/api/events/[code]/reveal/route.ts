@@ -30,6 +30,7 @@ const revealActionSchema = z.object({
       positionSec: z.number().min(0).max(3600),
       captions: z.boolean(),
       fullscreen: z.boolean().optional(),
+      reloadId: z.string().max(40).optional(),
     })
     .optional(),
   sfx: z
@@ -174,6 +175,7 @@ export async function POST(
           positionSec: event.mediaState?.positionSec ?? 0,
           captions: event.mediaState?.captions ?? false,
           fullscreen: Boolean(event.mediaState?.fullscreen),
+          reloadId: event.mediaState?.reloadId,
           updatedAt: event.mediaState?.updatedAt ?? new Date().toISOString(),
           sfx: {
             kind: parsed.data.sfx.kind,
@@ -199,6 +201,7 @@ export async function POST(
           positionSec: Math.max(0, Math.round(parsed.data.mediaState.positionSec)),
           captions: parsed.data.mediaState.captions,
           fullscreen: Boolean(parsed.data.mediaState.fullscreen),
+          reloadId: parsed.data.mediaState.reloadId,
           updatedAt: new Date().toISOString(),
         };
         break;

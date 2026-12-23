@@ -306,6 +306,7 @@ export function LiveRevealRoom({
         positionSec: number;
         captions: boolean;
         fullscreen?: boolean;
+        reloadId?: string;
       }
     ) => {
       if (busyAction) return;
@@ -353,6 +354,7 @@ export function LiveRevealRoom({
       positionSec: number;
       captions: boolean;
       fullscreen?: boolean;
+      reloadId?: string;
     }) => {
       try {
         const res = await fetch(
