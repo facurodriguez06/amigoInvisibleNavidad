@@ -197,7 +197,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     category: "RAP",
     title: "BZRP Music Session en vivo",
     subtitle: "Base estilo BZRP · 25 segundos",
-    youtubeId: "me1f0Q4H4Ag",
+    youtubeId: "0lMB7gQ0pdM",
     startSec: 0,
     durationSec: 25,
     dareText:

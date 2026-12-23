@@ -504,13 +504,13 @@ export function LiveRevealRoom({
     }
     if (
       snapshot?.isOrganizer &&
-      snapshot.event.mediaState?.fullscreen &&
-      !snapshot.event.mediaState.playing
+      (snapshot.event.mediaState?.playing ||
+        snapshot.event.mediaState?.fullscreen)
     ) {
       void syncMediaState({
         playing: false,
-        positionSec: snapshot.event.mediaState.positionSec,
-        captions: snapshot.event.mediaState.captions,
+        positionSec: 0,
+        captions: Boolean(snapshot.event.mediaState?.captions),
         fullscreen: false,
       });
     }
@@ -1674,21 +1674,27 @@ export function LiveRevealRoom({
               <div className="mt-5 space-y-2.5">
                 <button
                   type="button"
-                  onClick={() => void handleNativeCast()}
+                  onClick={handleOpenTvWindow}
                   className="btn-letterpress flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-5 py-3.5 text-xs font-extrabold tracking-wider text-cream-50 uppercase hover:bg-crimson-500"
+                >
+                  <UiIcon name="arrowRight" className="h-4 w-4 text-gold-300" />
+                  <span>Ventana limpia para TV (HDMI / 2da pantalla)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleNativeCast()}
+                  className="btn-letterpress flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-pine-900 bg-pine-900 px-5 py-3.5 text-xs font-extrabold tracking-wider text-cream-50 uppercase hover:bg-pine-800"
                 >
                   <UiIcon name="screen" className="h-4 w-4" />
                   <span>Transmitir a TV / Chromecast</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleOpenTvWindow}
-                  className="btn-letterpress flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-pine-900 bg-pine-900 px-5 py-3.5 text-xs font-extrabold tracking-wider text-cream-50 uppercase hover:bg-pine-800"
-                >
-                  <UiIcon name="arrowRight" className="h-4 w-4 text-gold-300" />
-                  <span>Ventana limpia para TV (HDMI / 2da pantalla)</span>
-                </button>
+                <p className="rounded-xl border border-gold-500/60 bg-gold-100/70 px-3 py-2 text-[11px] leading-snug text-ink-900">
+                  Tip Chromecast: si el video se abre solo en pantalla grande o
+                  falla, desactiva «Optimizar videos en pantalla completa» en el
+                  menú de Transmitir de Chrome o usa HDMI.
+                </p>
 
                 <button
                   type="button"

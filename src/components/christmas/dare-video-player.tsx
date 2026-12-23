@@ -42,16 +42,13 @@ export function DareVideoPlayer({
 }) {
   const isHostMode = isOrganizer && !tvMode;
 
-  // TV YT.Player refs & error recovery state
+  // TV YT.Player refs & error state
   const tvContainerRef = useRef<HTMLDivElement | null>(null);
   const tvPlayerRef = useRef<YTPlayer | null>(null);
   const tvReadyRef = useRef(false);
   const tvHasStartedRef = useRef(false);
   const tvLastAppliedKeyRef = useRef<string>("");
-  const autoRetryCountRef = useRef(0);
-  const watchdogRestartsRef = useRef(0);
   const [tvError, setTvError] = useState(false);
-  const [localReloadKey, setLocalReloadKey] = useState(0);
 
   // Host YT.Player refs
   const hostContainerRef = useRef<HTMLDivElement | null>(null);
@@ -114,12 +111,6 @@ export function DareVideoPlayer({
   useEffect(() => {
     holidayMusicBox.stop();
   }, [challenge.id]);
-
-  // Reset auto-retry counter when switching video or triggered by host reload
-  useEffect(() => {
-    autoRetryCountRef.current = 0;
-    watchdogRestartsRef.current = 0;
-  }, [challenge.id, reloadId]);
 
   // Helper to apply a DareMediaState onto the TV YT.Player with server-clock compensation
   const applyRemoteStateToTv = useCallback((state: DareMediaState) => {
@@ -308,12 +299,11 @@ export function DareVideoPlayer({
     };
   }, [isHostMode, challenge.id, challenge.youtubeId]);
 
-  // TV mode: mount real YT.Player using youtube.com origin (prevents Chromecast OOPIF crashes)
+  // TV mode: mount real YT.Player using youtube.com origin (no auto-play of stale state, no auto-restart loop)
   useEffect(() => {
     if (!tvMode || !tvContainerRef.current) return;
 
     let cancelled = false;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const container = tvContainerRef.current;
 
     const targetDiv = document.createElement("div");
@@ -361,10 +351,10 @@ export function DareVideoPlayer({
               } catch {
                 // Ignore
               }
+              // Seed last applied key with whatever stale state was in DB on load so TV never auto-plays on reload
               const currentMedia = mediaStateRef.current;
               if (currentMedia) {
                 tvLastAppliedKeyRef.current = `${currentMedia.updatedAt}-${currentMedia.playing}-${currentMedia.positionSec}`;
-                applyRemoteStateToTv(currentMedia);
               }
             },
             onStateChange: (event) => {
@@ -379,16 +369,7 @@ export function DareVideoPlayer({
             },
             onError: () => {
               if (cancelled) return;
-              if (autoRetryCountRef.current < 1) {
-                autoRetryCountRef.current += 1;
-                retryTimer = setTimeout(() => {
-                  if (!cancelled) {
-                    setLocalReloadKey((k) => k + 1);
-                  }
-                }, 800);
-              } else {
-                setTvError(true);
-              }
+              setTvError(true);
             },
           },
         });
@@ -405,9 +386,6 @@ export function DareVideoPlayer({
       cancelled = true;
       tvReadyRef.current = false;
       tvHasStartedRef.current = false;
-      if (retryTimer) {
-        clearTimeout(retryTimer);
-      }
       try {
         tvPlayerRef.current?.destroy();
       } catch {
@@ -422,11 +400,10 @@ export function DareVideoPlayer({
     challenge.youtubeId,
     captionsOn,
     reloadId,
-    localReloadKey,
     applyRemoteStateToTv,
   ]);
 
-  // TV guard 1: never let the browser/YouTube put the TV page in native fullscreen on its own
+  // TV guard: never let the browser/YouTube put the TV page in native fullscreen on its own
   useEffect(() => {
     if (!tvMode) return;
     const handleFs = () => {
@@ -436,41 +413,6 @@ export function DareVideoPlayer({
     };
     document.addEventListener("fullscreenchange", handleFs);
     return () => document.removeEventListener("fullscreenchange", handleFs);
-  }, [tvMode]);
-
-  // TV guard 2: watchdog remounts the player if it should be playing but the clock is frozen (crashed iframe)
-  useEffect(() => {
-    if (!tvMode) return;
-    let lastT = -1;
-    let stalled = 0;
-    const id = setInterval(() => {
-      const st = mediaStateRef.current;
-      const player = tvPlayerRef.current;
-      if (!st?.playing || !tvReadyRef.current || !player) {
-        lastT = -1;
-        stalled = 0;
-        return;
-      }
-      let t = -1;
-      try {
-        t = player.getCurrentTime();
-      } catch {
-        // Dead iframe: treated as stalled
-      }
-      if (Math.abs(t - lastT) < 0.2) {
-        stalled += 1;
-      } else {
-        stalled = 0;
-      }
-      lastT = t;
-      if (stalled >= 3 && watchdogRestartsRef.current < 3) {
-        watchdogRestartsRef.current += 1;
-        stalled = 0;
-        lastT = -1;
-        setLocalReloadKey((k) => k + 1);
-      }
-    }, 3000);
-    return () => clearInterval(id);
   }, [tvMode]);
 
   // Apply incoming mediaState changes to TV YT.Player without reloading
