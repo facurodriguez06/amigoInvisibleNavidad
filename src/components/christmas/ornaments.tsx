@@ -243,6 +243,53 @@ export function PineBoughCorner({ className = "h-28 w-44" }: SvgProps) {
   );
 }
 
+function SkylineTile({ withCottage }: { withCottage: boolean }) {
+  const trees = withCottage
+    ? [
+        { x: 36, y: 92, s: 1.0, c: "#1D5340" },
+        { x: 104, y: 98, s: 0.78, c: "#2B6E56" },
+        { x: 176, y: 88, s: 1.06, c: "#1D5340" },
+        { x: 322, y: 96, s: 0.85, c: "#2B6E56" },
+      ]
+    : [
+        { x: 40, y: 98, s: 0.8, c: "#2B6E56" },
+        { x: 112, y: 88, s: 1.08, c: "#1D5340" },
+        { x: 190, y: 96, s: 0.86, c: "#2B6E56" },
+        { x: 262, y: 90, s: 1.02, c: "#1D5340" },
+        { x: 332, y: 98, s: 0.78, c: "#2B6E56" },
+      ];
+  return (
+    <svg
+      viewBox="0 0 360 160"
+      preserveAspectRatio="xMidYMax meet"
+      fill="none"
+      className="block h-full w-auto shrink-0"
+      style={{ aspectRatio: "360 / 160" }}
+    >
+      {trees.map((t, idx) => (
+        <g key={idx} transform={`translate(${t.x}, ${t.y}) scale(${t.s})`}>
+          <rect x="-3" y="22" width="6" height="10" rx="1" fill="#5C3D2E" />
+          <polygon points="0,-42 15,-14 -15,-14" fill={t.c} />
+          <polygon points="0,-26 20,6 -20,6" fill={t.c} />
+          <polygon points="0,-8 25,26 -25,26" fill={t.c} />
+          <polygon points="0,-42 8,-28 -8,-28" fill="#FFFDF8" />
+          <circle cx="-6" cy="-4" r="2.2" fill="#F4D483" />
+          <circle cx="8" cy="10" r="2.2" fill="#C4253B" />
+        </g>
+      ))}
+      {withCottage && (
+        <g transform="translate(236, 80)">
+          <rect x="0" y="16" width="44" height="30" rx="2" fill="#1D5340" />
+          <polygon points="-6,18 22,-4 50,18" fill="#C4253B" />
+          <path d="M-4,17 L22,-3 L48,17" stroke="#FFFDF8" strokeWidth="3.5" strokeLinecap="round" />
+          <rect x="10" y="24" width="9" height="10" rx="1.5" fill="#F4D483" />
+          <rect x="25" y="24" width="9" height="10" rx="1.5" fill="#F4D483" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 /** Cozy Illustrated Winter Pine Forest, Snowy Hills & Gift Boxes Skyline (Zero Gradients) */
 export function WinterPineSkyline({
   className = "w-full h-24 sm:h-32",
@@ -277,66 +324,12 @@ export function WinterPineSkyline({
         />
       </svg>
 
-      {/* Proportional pines and cottages keep crisp aspect ratio on any screen width */}
-      <svg
-        viewBox="0 0 1440 160"
-        preserveAspectRatio="xMidYMax slice"
-        fill="none"
-        className="absolute inset-0 block h-full w-full"
-      >
-        {[
-          { x: 75, y: 92, s: 1.0, c: "#1D5340" },
-          { x: 145, y: 98, s: 0.78, c: "#2B6E56" },
-          { x: 225, y: 86, s: 1.08, c: "#1D5340" },
-          { x: 298, y: 98, s: 0.76, c: "#2B6E56" },
-          { x: 435, y: 96, s: 0.85, c: "#1D5340" },
-          { x: 512, y: 104, s: 0.72, c: "#2B6E56" },
-          { x: 928, y: 98, s: 0.8, c: "#1D5340" },
-          { x: 1018, y: 86, s: 1.06, c: "#2B6E56" },
-          { x: 1106, y: 92, s: 0.94, c: "#1D5340" },
-          { x: 1232, y: 84, s: 1.1, c: "#2B6E56" },
-          { x: 1318, y: 94, s: 0.9, c: "#1D5340" },
-          { x: 1388, y: 90, s: 0.98, c: "#2B6E56" },
-        ].map((t, idx) => (
-          <g key={idx} transform={`translate(${t.x}, ${t.y}) scale(${t.s})`}>
-            <rect x="-3" y="22" width="6" height="10" rx="1" fill="#5C3D2E" />
-            <polygon points="0,-42 15,-14 -15,-14" fill={t.c} />
-            <polygon points="0,-26 20,6 -20,6" fill={t.c} />
-            <polygon points="0,-8 25,26 -25,26" fill={t.c} />
-            <polygon points="0,-42 8,-28 -8,-28" fill="#FFFDF8" />
-            <circle cx="-6" cy="-4" r="2.2" fill="#F4D483" />
-            <circle cx="8" cy="10" r="2.2" fill="#C4253B" />
-          </g>
+      {/* Fixed-aspect tiles repeat across the width so pines and cottages are never squashed or cropped */}
+      <div className="absolute inset-0 flex items-end justify-center overflow-hidden">
+        {Array.from({ length: 22 }).map((_, idx) => (
+          <SkylineTile key={idx} withCottage={idx % 2 === 0} />
         ))}
-
-        {/* Cozy cottage left */}
-        <g transform="translate(345, 78)">
-          <rect x="0" y="16" width="44" height="30" rx="2" fill="#1D5340" />
-          <polygon points="-6,18 22,-4 50,18" fill="#C4253B" />
-          <path
-            d="M-4,17 L22,-3 L48,17"
-            stroke="#FFFDF8"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-          <rect x="10" y="24" width="9" height="10" rx="1.5" fill="#F4D483" />
-          <rect x="25" y="24" width="9" height="10" rx="1.5" fill="#F4D483" />
-        </g>
-
-        {/* Cozy cottage right */}
-        <g transform="translate(1148, 76)">
-          <rect x="0" y="16" width="42" height="30" rx="2" fill="#1D5340" />
-          <polygon points="-5,18 21,-3 47,18" fill="#C4253B" />
-          <path
-            d="M-3,17 L21,-2 L45,17"
-            stroke="#FFFDF8"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-          <rect x="9" y="24" width="8" height="10" rx="1.5" fill="#F4D483" />
-          <rect x="24" y="24" width="8" height="10" rx="1.5" fill="#F4D483" />
-        </g>
-      </svg>
+      </div>
     </div>
   );
 }
