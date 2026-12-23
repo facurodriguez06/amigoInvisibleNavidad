@@ -735,22 +735,133 @@ export function LiveRevealRoom({
 
             {/* LOBBY STATE */}
             {event.status !== "DRAFT" && displayPhase === "LOBBY" && (
-              <div className="animate-editorial-scale mx-auto max-w-2xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
-                <div
-                  className={`relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 sm:px-10 ${
-                    tvMode ? "py-5 sm:py-6" : "py-9 sm:py-11"
-                  }`}
-                >
-                  <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
-                  <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
-                  <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
-                  <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
+              tvMode ? (
+                <div className="animate-editorial-scale mx-auto max-w-5xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
+                  <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-6 sm:px-9 sm:py-7">
+                    <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-11 w-11" />
+                    <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-11 w-11 -scale-x-100" />
+                    <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-11 w-11 -scale-y-100" />
+                    <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-11 w-11 -scale-x-100 -scale-y-100" />
 
-                  <div className="inline-block">
-                    <InteractiveGiftBox
-                      className={`mx-auto ${tvMode ? "h-16 w-16" : "h-22 w-22"}`}
-                    />
+                    <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+                      {/* Left Column: Gift + Title + Date + Countdown */}
+                      <div className="text-center lg:col-span-6">
+                        <div className="inline-block">
+                          <InteractiveGiftBox className="mx-auto h-16 w-16" />
+                        </div>
+                        <p className="mt-2 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
+                          Sala de Revelación en Vivo
+                        </p>
+                        <h1 className="mt-1 pb-1 font-display text-3xl leading-[1.12] font-bold text-pine-900 sm:text-4xl">
+                          {event.title}
+                        </h1>
+                        {(event.eventDate || event.budget) && (
+                          <p className="mt-1 font-editorial text-lg italic text-ink-600">
+                            {[event.eventDate, event.budget]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
+                        {event.daresEnabled && (
+                          <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-gold-500 bg-gold-100 px-3.5 py-1 text-[11px] font-bold tracking-wider text-pine-900 uppercase">
+                            <ChristmasStar className="h-3 w-3 text-crimson-600" />
+                            <span>Modo retos y karaoke activado</span>
+                          </p>
+                        )}
+
+                        <ChristmasCountdown
+                          targetIso={event.startsAt}
+                          onStatusChange={setCountdownArrived}
+                        />
+                      </div>
+
+                      {/* Right Column: Confirmations Progress + Pills + Waiting Banner */}
+                      <div className="text-center lg:col-span-6">
+                        <div className="mx-auto max-w-md">
+                          <div className="flex items-center justify-between text-xs font-bold tracking-[0.14em] text-pine-900 uppercase">
+                            <span>Confirmaciones del grupo</span>
+                            <span className="text-crimson-600">
+                              {event.confirmedCount} de {event.totalParticipants}
+                            </span>
+                          </div>
+                          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-cream-300 bg-cream-200">
+                            <div
+                              className="h-full rounded-full bg-pine-800 transition-all duration-500"
+                              style={{
+                                width: `${
+                                  event.totalParticipants > 0
+                                    ? Math.round(
+                                        (event.confirmedCount /
+                                          event.totalParticipants) *
+                                          100
+                                      )
+                                    : 0
+                                }%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="mt-4 flex max-h-[34vh] flex-wrap justify-center gap-2 overflow-y-auto px-1">
+                          {participantStatuses.map((person) => (
+                            <span
+                              key={person.name}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-display text-sm font-bold transition-colors ${
+                                person.confirmed
+                                  ? "border-pine-900 bg-pine-900 text-cream-50"
+                                  : "border-cream-300 bg-cream-100 text-ink-600"
+                              }`}
+                            >
+                              {person.confirmed ? (
+                                <UiIcon
+                                  name="check"
+                                  className="h-3.5 w-3.5 text-gold-300"
+                                />
+                              ) : (
+                                <span className="h-2 w-2 rounded-full bg-gold-500" />
+                              )}
+                              <span>{person.name}</span>
+                              <span
+                                className={`text-[10px] font-sans font-bold tracking-wider uppercase ${
+                                  person.confirmed
+                                    ? "text-gold-300"
+                                    : "text-ink-600/75"
+                                }`}
+                              >
+                                {person.confirmed ? "Confirmó" : "Pendiente"}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="mt-5 rounded-2xl border border-pine-800/20 bg-pine-100 px-5 py-3 text-center text-sm font-semibold text-pine-900">
+                          <div className="inline-flex items-center gap-2">
+                            <ChristmasStar className="h-4 w-4 text-crimson-600 animate-star-twinkle" />
+                            <span>
+                              Sala pública en espera · El anfitrión iniciará la
+                              revelación
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs font-normal text-ink-600">
+                            Cuando comience, cada reto y cada sobre aparecerán
+                            aquí en vivo.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
+                </div>
+              ) : (
+                <div className="animate-editorial-scale mx-auto max-w-2xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
+                  <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 sm:px-12 sm:py-11">
+                    <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
+                    <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
+                    <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
+                    <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
+
+                    <div className="inline-block">
+                      <InteractiveGiftBox className="mx-auto h-22 w-22" />
+                    </div>
 
                   <p className="animate-editorial-up delay-75 mt-3 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
                     Sala de Revelación en Vivo
@@ -881,6 +992,7 @@ export function LiveRevealRoom({
                   )}
                 </div>
               </div>
+              )
             )}
 
             {/* ACTIVE CARD: MYSTERY / COUNTDOWN / REVEALED */}
