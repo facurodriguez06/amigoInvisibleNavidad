@@ -243,7 +243,6 @@ export function DareVideoPlayer({
                   playing: true,
                   positionSec: roundedPos,
                   captions: captionsRef.current,
-                  fullscreen: fullscreenRef.current,
                 });
               } else if (
                 state === YT.PlayerState.PAUSED ||
@@ -255,7 +254,6 @@ export function DareVideoPlayer({
                   playing: false,
                   positionSec: roundedPos,
                   captions: captionsRef.current,
-                  fullscreen: fullscreenRef.current,
                 });
               }
             },
@@ -282,7 +280,6 @@ export function DareVideoPlayer({
               playing: isPlayingRef.current,
               positionSec: Math.floor(actual),
               captions: captionsRef.current,
-              fullscreen: fullscreenRef.current,
             });
           }
           lastReportedTimeRef.current = actual;
@@ -418,37 +415,7 @@ export function DareVideoPlayer({
     applyRemoteStateToTv(mediaState);
   }, [tvMode, mediaState, applyRemoteStateToTv]);
 
-  // Only mirror fullscreen when the host specifically fullscreens the embedded video container
-  useEffect(() => {
-    if (!isHostMode) return;
-    const handleFullscreenChange = () => {
-      const fsEl = document.fullscreenElement;
-      const isVideoFs = Boolean(
-        fsEl && hostContainerRef.current?.contains(fsEl)
-      );
-      if (fullscreenRef.current === isVideoFs) return;
-      fullscreenRef.current = isVideoFs;
-      let pos = lastReportedTimeRef.current;
-      if (playerReadyRef.current && hostPlayerRef.current) {
-        try {
-          pos = Math.max(0, Math.floor(hostPlayerRef.current.getCurrentTime()));
-        } catch {
-          // Keep last known position
-        }
-      }
-      onSyncMediaRef.current?.({
-        playing: isPlayingRef.current,
-        positionSec: Math.floor(pos),
-        captions: captionsRef.current,
-        fullscreen: isVideoFs,
-      });
-    };
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-    };
-  }, [isHostMode]);
+  // TV fullscreen is ONLY changed by the explicit host button, never by browser fullscreen events
 
   function getHostCurrentPosition(): number {
     let pos = mediaState?.positionSec ?? 0;
@@ -471,7 +438,6 @@ export function DareVideoPlayer({
       playing: playingNow,
       positionSec: getHostCurrentPosition(),
       captions: !captionsOn,
-      fullscreen: fullscreenOn,
     });
   }
 

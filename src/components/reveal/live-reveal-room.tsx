@@ -67,6 +67,7 @@ export function LiveRevealRoom({
 
   // Server clock alignment for exact simultaneous reveal across TV & phones
   const serverOffsetRef = useRef<number>(0);
+  const lastSnapshotKeyRef = useRef<string>("");
   const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
   const [countdownSecondsLeft, setCountdownSecondsLeft] = useState<number | null>(
     null
@@ -157,8 +158,12 @@ export function LiveRevealRoom({
         const serverTime = new Date(data.serverNow).getTime();
         const offset = serverTime - Date.now();
         serverOffsetRef.current = offset;
-        setServerOffsetMs(offset);
-        setSnapshot(data);
+        setServerOffsetMs((prev) => (Math.abs(prev - offset) > 400 ? offset : prev));
+        const snapshotKey = JSON.stringify({ ...data, serverNow: "" });
+        if (snapshotKey !== lastSnapshotKeyRef.current) {
+          lastSnapshotKeyRef.current = snapshotKey;
+          setSnapshot(data);
+        }
         setSyncError(null);
         setLoading(false);
       } catch {
@@ -170,7 +175,7 @@ export function LiveRevealRoom({
 
     void syncOnce();
 
-    const pollMs = tvMode ? 500 : POLL_INTERVAL_MS;
+    const pollMs = tvMode ? 700 : POLL_INTERVAL_MS;
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         void syncOnce();

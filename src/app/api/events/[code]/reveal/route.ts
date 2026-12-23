@@ -200,7 +200,7 @@ export async function POST(
           playing: parsed.data.mediaState.playing,
           positionSec: Math.max(0, Math.round(parsed.data.mediaState.positionSec)),
           captions: parsed.data.mediaState.captions,
-          fullscreen: Boolean(parsed.data.mediaState.fullscreen),
+          fullscreen: parsed.data.mediaState.fullscreen ?? Boolean(event.mediaState?.fullscreen),
           reloadId: parsed.data.mediaState.reloadId,
           updatedAt: new Date().toISOString(),
         };
