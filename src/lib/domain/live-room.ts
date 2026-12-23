@@ -113,6 +113,7 @@ export function buildLiveRoomSnapshot(params: {
       revealPhase: effectivePhase,
       revealAt: event.revealAt,
       dareStartedAt: event.dareStartedAt ?? null,
+      musicPlaying: Boolean(event.musicPlaying),
       totalParticipants: participants.length,
       confirmedCount,
     },

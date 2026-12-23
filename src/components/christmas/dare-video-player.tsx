@@ -33,11 +33,10 @@ export function DareVideoPlayer({
   }, [challenge.id]);
 
   const shouldAutoplay = tvMode && Boolean(dareStartedAt);
-  const muteParam = shouldAutoplay ? (tvAudioUnlocked ? "&mute=0" : "&mute=1") : "";
-  const autoplayParam = shouldAutoplay ? "&autoplay=1" : "";
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?start=${challenge.startSec}&rel=0&modestbranding=1&playsinline=1${autoplayParam}${muteParam}`;
+  const autoplayParam = shouldAutoplay ? "&autoplay=1&mute=0" : "";
+  const embedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?start=${challenge.startSec}&rel=0&modestbranding=1&playsinline=1${autoplayParam}`;
   const watchUrl = `https://www.youtube.com/watch?v=${challenge.youtubeId}&t=${challenge.startSec}s`;
-  const iframeKey = `${challenge.id}-${shouldAutoplay ? dareStartedAt : "idle"}-${tvAudioUnlocked ? "unmuted" : "muted"}`;
+  const iframeKey = `${challenge.id}-${shouldAutoplay ? dareStartedAt : "idle"}`;
 
   const kindBadgeLabel =
     challenge.kind === "KARAOKE_VIDEO"
@@ -92,15 +91,26 @@ export function DareVideoPlayer({
       {isOrganizer && !tvMode && onStartTvMedia && onStopTvMedia && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {dareStartedAt ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onStopTvMedia}
-              className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-pine-950 px-4 py-2 text-xs font-extrabold tracking-wider text-gold-300 uppercase hover:bg-pine-800 disabled:opacity-50"
-            >
-              <UiIcon name="pause" className="h-3.5 w-3.5" />
-              <span>Detener en TV</span>
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onStartTvMedia}
+                className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-300 bg-gold-500 px-4 py-2 text-xs font-extrabold tracking-wider text-pine-950 uppercase hover:bg-gold-300 disabled:opacity-50"
+              >
+                <UiIcon name="refresh" className="h-3.5 w-3.5" />
+                <span>Reiniciar desde 0:00</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onStopTvMedia}
+                className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-pine-950 px-4 py-2 text-xs font-extrabold tracking-wider text-gold-300 uppercase hover:bg-pine-800 disabled:opacity-50"
+              >
+                <UiIcon name="pause" className="h-3.5 w-3.5" />
+                <span>Detener en TV</span>
+              </button>
+            </>
           ) : (
             <button
               type="button"
@@ -114,8 +124,8 @@ export function DareVideoPlayer({
           )}
           <span className="text-[11px] font-medium text-gold-300/90">
             {dareStartedAt
-              ? "Reproduciendo sincronizado en la TV"
-              : "Dispara el video y el cronómetro en la TV"}
+              ? "Reproduciendo en la TV con audio"
+              : "Dispara el video desde 0:00 y el cronómetro en la TV"}
           </span>
         </div>
       )}

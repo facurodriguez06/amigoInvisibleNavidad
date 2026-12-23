@@ -87,6 +87,7 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
       revealPhase: "LOBBY",
       revealAt: null,
       dareStartedAt: null,
+      musicPlaying: false,
       createdAt: new Date().toISOString(),
       drawnAt: null,
     };
@@ -105,6 +106,7 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
       startsAt: found.startsAt ?? null,
       reminderSentAt: found.reminderSentAt ?? null,
       dareStartedAt: found.dareStartedAt ?? null,
+      musicPlaying: Boolean(found.musicPlaying),
       daresEnabled: found.daresEnabled ?? true,
       customDares: Array.isArray(found.customDares) ? found.customDares : [],
     };
@@ -395,6 +397,9 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
     event.dareStartedAt = input.dareStartedAt
       ? input.dareStartedAt.toISOString()
       : null;
+    if (input.musicPlaying !== undefined) {
+      event.musicPlaying = input.musicPlaying;
+    }
 
     if (typeof input.markRevealedOrder === "number") {
       const assignment = store.assignments.find(

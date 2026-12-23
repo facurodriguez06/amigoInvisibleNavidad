@@ -15,6 +15,7 @@ const revealActionSchema = z.object({
     "REROLL_DARE",
     "START_DARE_MEDIA",
     "STOP_DARE_MEDIA",
+    "TOGGLE_MUSIC",
     "NEXT",
     "PREVIOUS",
     "FINISH",
@@ -121,11 +122,20 @@ export async function POST(
     let nextPhase = event.revealPhase;
     let nextRevealAt: Date | null = null;
     let nextDareStartedAt: Date | null = null;
+    let nextMusicPlaying: boolean | undefined;
     let markRevealedOrder: number | undefined;
 
     let activeAssignments = assignments;
 
     switch (action) {
+      case "TOGGLE_MUSIC": {
+        nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
+        nextDareStartedAt = event.dareStartedAt
+          ? new Date(event.dareStartedAt)
+          : null;
+        nextMusicPlaying = !event.musicPlaying;
+        break;
+      }
       case "START_DARE_MEDIA": {
         nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
         nextDareStartedAt = new Date();
@@ -220,6 +230,7 @@ export async function POST(
       revealPhase: nextPhase,
       revealAt: nextRevealAt,
       dareStartedAt: nextDareStartedAt,
+      musicPlaying: nextMusicPlaying,
       markRevealedOrder,
     });
 

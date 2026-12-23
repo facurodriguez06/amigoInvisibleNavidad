@@ -28,6 +28,7 @@ export interface EventRecord {
   revealPhase: RevealPhase;
   revealAt: string | null;
   dareStartedAt: string | null;
+  musicPlaying: boolean;
   createdAt: string;
   drawnAt: string | null;
 }
@@ -101,6 +102,7 @@ export interface LiveRoomSnapshot {
     revealPhase: RevealPhase;
     revealAt: string | null;
     dareStartedAt: string | null;
+    musicPlaying: boolean;
     totalParticipants: number;
     confirmedCount: number;
   };
@@ -127,6 +129,7 @@ export type RevealAction =
   | "REROLL_DARE"
   | "START_DARE_MEDIA"
   | "STOP_DARE_MEDIA"
+  | "TOGGLE_MUSIC"
   | "NEXT"
   | "PREVIOUS"
   | "FINISH"

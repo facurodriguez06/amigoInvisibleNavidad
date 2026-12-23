@@ -38,6 +38,7 @@ export interface UpdateRevealStateInput {
   revealPhase: RevealPhase;
   revealAt: Date | null;
   dareStartedAt?: Date | null;
+  musicPlaying?: boolean;
   markRevealedOrder?: number;
 }
 

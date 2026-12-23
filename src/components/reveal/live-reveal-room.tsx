@@ -31,6 +31,7 @@ import {
 import { QrCard } from "@/components/christmas/qr-card";
 import { RevealEnvelope } from "@/components/christmas/reveal-envelope";
 import {
+  holidayMusicBox,
   playCountdownTick,
   playDareShuffleChime,
   playRevealFanfare,
@@ -214,6 +215,18 @@ export function LiveRevealRoom({
 
     return () => clearInterval(timer);
   }, [revealPhase, revealAt, currentStepIndex, soundEnabled]);
+
+  // Synchronize Christmas carol background music onto the TV speakers
+  const remoteMusicPlaying = Boolean(snapshot?.event.musicPlaying);
+  const remoteDareStartedAt = snapshot?.event.dareStartedAt ?? null;
+  useEffect(() => {
+    if (!tvMode) return;
+    if (remoteMusicPlaying && !remoteDareStartedAt) {
+      holidayMusicBox.start();
+    } else {
+      holidayMusicBox.stop();
+    }
+  }, [tvMode, remoteMusicPlaying, remoteDareStartedAt]);
 
   // Trigger burst + chime when entering SUMMARY
   useEffect(() => {
@@ -584,25 +597,6 @@ export function LiveRevealRoom({
               <>
                 <button
                   type="button"
-                  onClick={() => setTvAudioUnlocked((prev) => !prev)}
-                  title="Permitir que el audio de los videos se escuche directo en la TV"
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
-                    tvAudioUnlocked
-                      ? "border-gold-300 bg-gold-500 text-pine-950"
-                      : "border-crimson-500 bg-crimson-600 text-cream-50 hover:bg-crimson-500"
-                  }`}
-                >
-                  <UiIcon
-                    name={tvAudioUnlocked ? "volumeOn" : "volumeOff"}
-                    className="h-3.5 w-3.5"
-                  />
-                  <span>
-                    {tvAudioUnlocked ? "Audio TV activo" : "Activar audio en TV"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => setShowQrPanel((prev) => !prev)}
                   className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
                     showQrPanel
@@ -627,6 +621,23 @@ export function LiveRevealRoom({
             ) : (
               <>
                 <HolidayMusicPlayer compact />
+
+                {effectiveOrganizer && (
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => void sendRevealAction("TOGGLE_MUSIC")}
+                    title="Reproducir o pausar música navideña directamente en la TV"
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors disabled:opacity-50 ${
+                      event.musicPlaying
+                        ? "border-gold-300 bg-gold-500 text-pine-950 hover:bg-gold-300"
+                        : "border-gold-500/70 bg-pine-900 text-gold-300 hover:bg-pine-800"
+                    }`}
+                  >
+                    <UiIcon name="music" className="h-3.5 w-3.5" />
+                    <span>{event.musicPlaying ? "Música TV ON" : "Música TV"}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"

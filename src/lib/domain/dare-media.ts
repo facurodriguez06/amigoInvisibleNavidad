@@ -105,7 +105,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "A Puro Dolor — Son By Four",
     subtitle: "Karaoke con letra · 30 segundos",
     youtubeId: "EmlJJYKUJ8o",
-    startSec: 48,
+    startSec: 0,
     durationSec: 30,
     dareText:
       "Canta 30 segundos del estribillo de «A Puro Dolor» con el karaoke y drama total de telenovela.",
@@ -131,7 +131,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Lamento Boliviano — Enanitos Verdes",
     subtitle: "Karaoke con letra · 30 segundos",
     youtubeId: "jy8qazh_TiI",
-    startSec: 46,
+    startSec: 0,
     durationSec: 30,
     dareText:
       "Canta 30 segundos de «Lamento Boliviano» en karaoke tocando guitarra imaginaria.",
@@ -144,7 +144,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "Suavemente — Elvis Crespo",
     subtitle: "Karaoke con letra · 30 segundos",
     youtubeId: "J12-H5MnPFo",
-    startSec: 12,
+    startSec: 0,
     durationSec: 30,
     dareText:
       "Canta y baila 30 segundos de «Suavemente» con el karaoke sin quedarte quieto ni un segundo.",
@@ -157,7 +157,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "De Música Ligera — Soda Stereo",
     subtitle: "Karaoke con letra · 30 segundos",
     youtubeId: "mjJ-ybMo4ZM",
-    startSec: 35,
+    startSec: 0,
     durationSec: 30,
     dareText:
       "Canta 30 segundos de «De Música Ligera» como en un estadio lleno y cierra gritando «¡Gracias totales!».",
@@ -170,7 +170,7 @@ export const VIDEO_DARE_CHALLENGES: readonly DareVideoChallenge[] = [
     title: "El Bombón Asesino — Los Palmeras",
     subtitle: "Karaoke con letra · 30 segundos",
     youtubeId: "t_WzCfsgkG0",
-    startSec: 25,
+    startSec: 0,
     durationSec: 30,
     dareText:
       "Canta 30 segundos del estribillo de «El Bombón Asesino» de Los Palmeras con paso de cumbia incluido.",

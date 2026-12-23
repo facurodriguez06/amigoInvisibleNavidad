@@ -33,6 +33,7 @@ export const events = pgTable(
     revealPhase: text("reveal_phase").notNull().default("LOBBY"),
     revealAt: timestamp("reveal_at", { withTimezone: true }),
     dareStartedAt: timestamp("dare_started_at", { withTimezone: true }),
+    musicPlaying: boolean("music_playing").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
