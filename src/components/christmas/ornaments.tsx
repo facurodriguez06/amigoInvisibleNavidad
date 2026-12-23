@@ -249,78 +249,95 @@ export function WinterPineSkyline({
   bottomColor = "#F7F1E5",
 }: SvgProps & { bottomColor?: string }) {
   return (
-    <svg
-      viewBox="0 0 1440 160"
-      preserveAspectRatio="none"
-      fill="none"
+    <div
       aria-hidden="true"
-      className={className}
+      className={`relative overflow-hidden ${className}`}
     >
-      {/* Distant dark spruce hill */}
-      <path
-        d="M0 105C180 65 360 72 560 98C760 124 980 62 1200 76C1310 83 1385 96 1440 104V160H0V105Z"
-        fill="#0C291F"
-      />
+      {/* Background hills stretch seamlessly edge-to-edge */}
+      <svg
+        viewBox="0 0 1440 160"
+        preserveAspectRatio="none"
+        fill="none"
+        className="absolute inset-0 block h-full w-full"
+      >
+        {/* Distant dark spruce hill */}
+        <path
+          d="M0 105C180 65 360 72 560 98C760 124 980 62 1200 76C1310 83 1385 96 1440 104V160H0V105Z"
+          fill="#0C291F"
+        />
+        {/* Rolling soft snow drift behind */}
+        <path
+          d="M0 126C210 92 430 144 720 118C1010 92 1230 134 1440 112V160H0V126Z"
+          fill="#EDE3D0"
+        />
+        {/* Foreground smooth snow hill seamlessly merging into page body */}
+        <path
+          d="M0 136C260 108 520 152 820 126C1060 105 1270 142 1440 124V160H0V136Z"
+          fill={bottomColor}
+        />
+      </svg>
 
-      {/* Midground pine trees across the ridge */}
-      {[
-        { x: 75, y: 74, s: 1.05, c: "#1D5340" },
-        { x: 135, y: 82, s: 0.82, c: "#2B6E56" },
-        { x: 220, y: 70, s: 1.15, c: "#1D5340" },
-        { x: 290, y: 84, s: 0.78, c: "#2B6E56" },
-        { x: 430, y: 86, s: 0.85, c: "#1D5340" },
-        { x: 510, y: 94, s: 0.72, c: "#2B6E56" },
-        { x: 930, y: 88, s: 0.8, c: "#1D5340" },
-        { x: 1020, y: 72, s: 1.1, c: "#2B6E56" },
-        { x: 1110, y: 76, s: 0.95, c: "#1D5340" },
-        { x: 1235, y: 70, s: 1.18, c: "#2B6E56" },
-        { x: 1320, y: 80, s: 0.9, c: "#1D5340" },
-        { x: 1385, y: 76, s: 1.0, c: "#2B6E56" },
-      ].map((t, idx) => (
-        <g
-          key={idx}
-          transform={`translate(${t.x}, ${t.y}) scale(${t.s})`}
-        >
-          <polygon points="0,-34 15,-12 -15,-12" fill={t.c} />
-          <polygon points="0,-22 20,4 -20,4" fill={t.c} />
-          <polygon points="0,-8 25,22 -25,22" fill={t.c} />
-          {/* Tiny snow cap & festive baubles */}
-          <polygon points="0,-34 7,-23 -7,-23" fill="#FFFDF8" />
-          <circle cx="-6" cy="-4" r="2.2" fill="#F4D483" />
-          <circle cx="8" cy="8" r="2.2" fill="#C4253B" />
+      {/* Proportional pines and cottages keep crisp aspect ratio on any screen width */}
+      <svg
+        viewBox="0 0 1440 160"
+        preserveAspectRatio="xMidYMax slice"
+        fill="none"
+        className="absolute inset-0 block h-full w-full"
+      >
+        {[
+          { x: 75, y: 92, s: 1.0, c: "#1D5340" },
+          { x: 145, y: 98, s: 0.78, c: "#2B6E56" },
+          { x: 225, y: 86, s: 1.08, c: "#1D5340" },
+          { x: 298, y: 98, s: 0.76, c: "#2B6E56" },
+          { x: 435, y: 96, s: 0.85, c: "#1D5340" },
+          { x: 512, y: 104, s: 0.72, c: "#2B6E56" },
+          { x: 928, y: 98, s: 0.8, c: "#1D5340" },
+          { x: 1018, y: 86, s: 1.06, c: "#2B6E56" },
+          { x: 1106, y: 92, s: 0.94, c: "#1D5340" },
+          { x: 1232, y: 84, s: 1.1, c: "#2B6E56" },
+          { x: 1318, y: 94, s: 0.9, c: "#1D5340" },
+          { x: 1388, y: 90, s: 0.98, c: "#2B6E56" },
+        ].map((t, idx) => (
+          <g key={idx} transform={`translate(${t.x}, ${t.y}) scale(${t.s})`}>
+            <rect x="-3" y="22" width="6" height="10" rx="1" fill="#5C3D2E" />
+            <polygon points="0,-42 15,-14 -15,-14" fill={t.c} />
+            <polygon points="0,-26 20,6 -20,6" fill={t.c} />
+            <polygon points="0,-8 25,26 -25,26" fill={t.c} />
+            <polygon points="0,-42 8,-28 -8,-28" fill="#FFFDF8" />
+            <circle cx="-6" cy="-4" r="2.2" fill="#F4D483" />
+            <circle cx="8" cy="10" r="2.2" fill="#C4253B" />
+          </g>
+        ))}
+
+        {/* Cozy cottage left */}
+        <g transform="translate(345, 78)">
+          <rect x="0" y="16" width="44" height="30" rx="2" fill="#1D5340" />
+          <polygon points="-6,18 22,-4 50,18" fill="#C4253B" />
+          <path
+            d="M-4,17 L22,-3 L48,17"
+            stroke="#FFFDF8"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          <rect x="10" y="24" width="9" height="10" rx="1.5" fill="#F4D483" />
+          <rect x="25" y="24" width="9" height="10" rx="1.5" fill="#F4D483" />
         </g>
-      ))}
 
-      {/* Cozy little Christmas cottage silhouette on left-center ridge */}
-      <g transform="translate(345, 76)">
-        <rect x="0" y="14" width="44" height="28" rx="2" fill="#1D5340" />
-        <polygon points="-6,16 22,-4 50,16" fill="#C4253B" />
-        <path d="M-4,15 L22,-3 L48,15" stroke="#FFFDF8" strokeWidth="3.5" strokeLinecap="round" />
-        <rect x="10" y="21" width="9" height="10" rx="1.5" fill="#F4D483" />
-        <rect x="26" y="21" width="9" height="10" rx="1.5" fill="#F4D483" />
-      </g>
-
-      {/* Cozy little cottage on right ridge */}
-      <g transform="translate(1148, 72)">
-        <rect x="0" y="14" width="40" height="28" rx="2" fill="#1D5340" />
-        <polygon points="-5,16 20,-3 45,16" fill="#C4253B" />
-        <path d="M-3,15 L20,-2 L43,15" stroke="#FFFDF8" strokeWidth="3.5" strokeLinecap="round" />
-        <rect x="9" y="21" width="8" height="9" rx="1.5" fill="#F4D483" />
-        <rect x="23" y="21" width="8" height="9" rx="1.5" fill="#F4D483" />
-      </g>
-
-      {/* Rolling soft snow drift behind */}
-      <path
-        d="M0 126C210 92 430 144 720 118C1010 92 1230 134 1440 112V160H0V126Z"
-        fill="#EDE3D0"
-      />
-
-      {/* Foreground smooth cream snow hill seamlessly merging into page body */}
-      <path
-        d="M0 136C260 108 520 152 820 126C1060 105 1270 142 1440 124V160H0V136Z"
-        fill={bottomColor}
-      />
-    </svg>
+        {/* Cozy cottage right */}
+        <g transform="translate(1148, 76)">
+          <rect x="0" y="16" width="42" height="30" rx="2" fill="#1D5340" />
+          <polygon points="-5,18 21,-3 47,18" fill="#C4253B" />
+          <path
+            d="M-3,17 L21,-2 L45,17"
+            stroke="#FFFDF8"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          <rect x="9" y="24" width="8" height="10" rx="1.5" fill="#F4D483" />
+          <rect x="24" y="24" width="8" height="10" rx="1.5" fill="#F4D483" />
+        </g>
+      </svg>
+    </div>
   );
 }
 

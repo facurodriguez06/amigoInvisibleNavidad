@@ -17,6 +17,7 @@ const revealActionSchema = z.object({
     "START_DARE_MEDIA",
     "STOP_DARE_MEDIA",
     "SYNC_MEDIA",
+    "PLAY_SFX",
     "TOGGLE_MUSIC",
     "NEXT",
     "PREVIOUS",
@@ -29,6 +30,12 @@ const revealActionSchema = z.object({
       positionSec: z.number().min(0).max(3600),
       captions: z.boolean(),
       fullscreen: z.boolean().optional(),
+    })
+    .optional(),
+  sfx: z
+    .object({
+      kind: z.enum(["bauble", "star", "pine", "gift"]),
+      index: z.number().int().min(0).max(20),
     })
     .optional(),
 });
@@ -147,6 +154,33 @@ export async function POST(
           : null;
         nextMusicPlaying = !event.musicPlaying;
         nextMediaState = undefined;
+        break;
+      }
+      case "PLAY_SFX": {
+        if (!parsed.data.sfx) {
+          return NextResponse.json(
+            { error: "Efecto de sonido requerido." },
+            { status: 400 }
+          );
+        }
+        nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
+        nextDareStartedAt = event.dareStartedAt
+          ? new Date(event.dareStartedAt)
+          : null;
+        const sfxId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        // Preserve existing mediaState.updatedAt so playing an ornament chime never re-seeks the TV video
+        nextMediaState = {
+          playing: event.mediaState?.playing ?? false,
+          positionSec: event.mediaState?.positionSec ?? 0,
+          captions: event.mediaState?.captions ?? false,
+          fullscreen: Boolean(event.mediaState?.fullscreen),
+          updatedAt: event.mediaState?.updatedAt ?? new Date().toISOString(),
+          sfx: {
+            kind: parsed.data.sfx.kind,
+            index: parsed.data.sfx.index,
+            id: sfxId,
+          },
+        };
         break;
       }
       case "SYNC_MEDIA": {

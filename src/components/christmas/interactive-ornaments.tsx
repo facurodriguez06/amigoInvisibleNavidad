@@ -33,8 +33,10 @@ const SNOW_PUFFS = [
  */
 export function InteractiveSnowyPine({
   className = "h-32 w-28",
+  onTap,
 }: {
   className?: string;
+  onTap?: () => void;
 }) {
   const [shakeCount, setShakeCount] = useState(0);
   const [lit, setLit] = useState(false);
@@ -43,6 +45,7 @@ export function InteractiveSnowyPine({
     setShakeCount((c) => c + 1);
     setLit(true);
     playSnowShakeChime();
+    onTap?.();
     setTimeout(() => setLit(false), 680);
   }
 
@@ -109,16 +112,19 @@ export function InteractiveTwinkleStar({
   className = "h-7 w-7",
   noteIndex = 0,
   colorClass = "text-gold-300",
+  onTap,
 }: {
   className?: string;
   noteIndex?: number;
   colorClass?: string;
+  onTap?: () => void;
 }) {
   const [popCount, setPopCount] = useState(0);
 
   function handleTap() {
     setPopCount((c) => c + 1);
     playStarTwinkleChime(noteIndex);
+    onTap?.();
   }
 
   return (
@@ -205,14 +211,17 @@ const GIFT_STARS = [
  */
 export function InteractiveGiftBox({
   className = "h-20 w-20",
+  onTap,
 }: {
   className?: string;
+  onTap?: () => void;
 }) {
   const [hopCount, setHopCount] = useState(0);
 
   function handleHop() {
     setHopCount((c) => c + 1);
     playGiftPopChime();
+    onTap?.();
   }
 
   return (
@@ -265,17 +274,20 @@ export function InteractiveHangingStar({
   className = "h-36 w-14",
   noteIndex = 0,
   idleClass = "animate-bauble-slower",
+  onTap,
 }: {
   variant?: "gold" | "ivory" | "crimson";
   className?: string;
   noteIndex?: number;
   idleClass?: string;
+  onTap?: () => void;
 }) {
   const [tapCount, setTapCount] = useState(0);
 
   function handleTap() {
     setTapCount((c) => c + 1);
     playStarTwinkleChime(noteIndex);
+    onTap?.();
   }
 
   return (

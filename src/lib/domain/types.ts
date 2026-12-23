@@ -11,11 +11,18 @@ export type RevealPhase =
 
 export type EmailStatus = "PENDING" | "SENT" | "FAILED" | "SIMULATED";
 
+export type OrnamentSfxKind = "bauble" | "star" | "pine" | "gift";
+
 export interface DareMediaState {
   playing: boolean;
   positionSec: number;
   captions: boolean;
   fullscreen?: boolean;
+  sfx?: {
+    kind: OrnamentSfxKind;
+    index: number;
+    id: string;
+  } | null;
   updatedAt: string;
 }
 
@@ -140,6 +147,7 @@ export type RevealAction =
   | "START_DARE_MEDIA"
   | "STOP_DARE_MEDIA"
   | "SYNC_MEDIA"
+  | "PLAY_SFX"
   | "TOGGLE_MUSIC"
   | "NEXT"
   | "PREVIOUS"

@@ -302,6 +302,9 @@ class HolidayMusicBoxPlayer {
   start() {
     const ctx = getAudioContext();
     if (!ctx || !masterMusicGain) return;
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
     if (this.playing) return;
 
     this.playing = true;
@@ -316,18 +319,26 @@ class HolidayMusicBoxPlayer {
   }
 
   stop() {
-    if (!this.playing) return;
-    this.playing = false;
     if (this.timerId) {
       clearInterval(this.timerId);
       this.timerId = null;
     }
+    const wasPlaying = this.playing;
+    this.playing = false;
     const ctx = sharedAudioContext;
     if (ctx && masterMusicGain) {
-      masterMusicGain.gain.cancelScheduledValues(ctx.currentTime);
-      masterMusicGain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+      const now = ctx.currentTime;
+      masterMusicGain.gain.cancelScheduledValues(now);
+      masterMusicGain.gain.setValueAtTime(
+        Math.max(0.0001, masterMusicGain.gain.value),
+        now
+      );
+      masterMusicGain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
+      masterMusicGain.gain.setValueAtTime(0, now + 0.09);
     }
-    this.emit();
+    if (wasPlaying) {
+      this.emit();
+    }
   }
 
   toggle() {

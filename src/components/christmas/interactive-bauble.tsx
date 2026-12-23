@@ -12,17 +12,20 @@ export function InteractiveBauble({
   className = "h-32 w-14",
   pitchIndex = 0,
   idleClass = "animate-bauble-slow",
+  onTap,
 }: {
   variant?: "crimson" | "gold" | "pine" | "snowflake";
   className?: string;
   pitchIndex?: number;
   idleClass?: string;
+  onTap?: () => void;
 }) {
   const [tapCount, setTapCount] = useState(0);
 
   function handleTap() {
     setTapCount((c) => c + 1);
     playOrnamentChime(pitchIndex);
+    onTap?.();
   }
 
   return (

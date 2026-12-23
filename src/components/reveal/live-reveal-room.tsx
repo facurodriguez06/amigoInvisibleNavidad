@@ -34,10 +34,18 @@ import {
   holidayMusicBox,
   playCountdownTick,
   playDareShuffleChime,
+  playGiftPopChime,
+  playOrnamentChime,
   playRevealFanfare,
+  playSnowShakeChime,
+  playStarTwinkleChime,
   playSummaryChord,
 } from "@/lib/audio/holiday-chimes";
-import type { LiveRoomSnapshot, RevealAction } from "@/lib/domain/types";
+import type {
+  LiveRoomSnapshot,
+  OrnamentSfxKind,
+  RevealAction,
+} from "@/lib/domain/types";
 
 const POLL_INTERVAL_MS = 1000;
 
@@ -72,6 +80,8 @@ export function LiveRevealRoom({
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const lastSoundPhaseKeyRef = useRef<string>("");
   const lastTickNumberRef = useRef<number | null>(null);
+  const lastSfxIdRef = useRef<string | null>(null);
+  const sfxInitializedRef = useRef<boolean>(false);
 
   // UI toggles (supports TV-only, QR-only, or both side-by-side)
   const [showQrPanel, setShowQrPanel] = useState(false);
@@ -224,15 +234,47 @@ export function LiveRevealRoom({
 
   // Synchronize Christmas carol background music onto the TV speakers
   const remoteMusicPlaying = Boolean(snapshot?.event.musicPlaying);
-  const remoteDareStartedAt = snapshot?.event.dareStartedAt ?? null;
+  const remoteMediaPlaying = Boolean(snapshot?.event.mediaState?.playing);
   useEffect(() => {
     if (!tvMode) return;
-    if (remoteMusicPlaying && !remoteDareStartedAt) {
+    if (remoteMusicPlaying && !remoteMediaPlaying) {
       holidayMusicBox.start();
     } else {
       holidayMusicBox.stop();
     }
-  }, [tvMode, remoteMusicPlaying, remoteDareStartedAt]);
+  }, [tvMode, remoteMusicPlaying, remoteMediaPlaying]);
+
+  useEffect(() => {
+    if (!tvMode) return;
+    return () => {
+      holidayMusicBox.stop();
+    };
+  }, [tvMode]);
+
+  // Play ornament tap SFX mirrored from the organizer onto the TV speakers
+  const remoteSfx = snapshot?.event.mediaState?.sfx ?? null;
+  const remoteSfxId = remoteSfx?.id ?? null;
+  useEffect(() => {
+    if (!tvMode || !snapshot) return;
+    if (!sfxInitializedRef.current) {
+      sfxInitializedRef.current = true;
+      lastSfxIdRef.current = remoteSfxId;
+      return;
+    }
+    if (!remoteSfx || !remoteSfxId || remoteSfxId === lastSfxIdRef.current) {
+      return;
+    }
+    lastSfxIdRef.current = remoteSfxId;
+    if (remoteSfx.kind === "bauble") {
+      playOrnamentChime(remoteSfx.index);
+    } else if (remoteSfx.kind === "star") {
+      playStarTwinkleChime(remoteSfx.index);
+    } else if (remoteSfx.kind === "pine") {
+      playSnowShakeChime();
+    } else if (remoteSfx.kind === "gift") {
+      playGiftPopChime();
+    }
+  }, [tvMode, snapshot, remoteSfx, remoteSfxId]);
 
   // Trigger burst + chime when entering SUMMARY
   useEffect(() => {
@@ -330,6 +372,21 @@ export function LiveRevealRoom({
         }
       } catch {
         // Transient network hiccup; next host event or poll will resync
+      }
+    },
+    [code]
+  );
+
+  const triggerTvSfx = useCallback(
+    async (kind: OrnamentSfxKind, index = 0) => {
+      try {
+        await fetch(`/api/events/${encodeURIComponent(code)}/reveal`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "PLAY_SFX", sfx: { kind, index } }),
+        });
+      } catch {
+        // Ignore transient network errors for optional ornament chimes
       }
     },
     [code]
@@ -581,18 +638,21 @@ export function LiveRevealRoom({
           className="h-32 w-12"
           pitchIndex={0}
           idleClass={tvMode ? "" : "animate-bauble-slow"}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("bauble", 0) : undefined}
         />
         <InteractiveHangingStar
           variant="gold"
           className="h-36 w-13"
           noteIndex={1}
           idleClass={tvMode ? "" : "animate-bauble-slower"}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("star", 1) : undefined}
         />
         <InteractiveBauble
           variant="snowflake"
           className="h-26 w-11"
           pitchIndex={2}
           idleClass={tvMode ? "" : "animate-bauble-slow"}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("bauble", 2) : undefined}
         />
       </div>
       <div className="absolute top-16 right-5 z-10 hidden gap-2 xl:flex">
@@ -601,40 +661,53 @@ export function LiveRevealRoom({
           className="h-26 w-11"
           pitchIndex={2}
           idleClass={tvMode ? "" : "animate-bauble-slow"}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("bauble", 2) : undefined}
         />
         <InteractiveHangingStar
           variant="gold"
           className="h-36 w-13"
           noteIndex={4}
           idleClass={tvMode ? "" : "animate-bauble-slower"}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("star", 4) : undefined}
         />
         <InteractiveBauble
           variant="crimson"
           className="h-32 w-12"
           pitchIndex={3}
           idleClass={tvMode ? "" : "animate-bauble-slow"}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("bauble", 3) : undefined}
         />
       </div>
 
       {/* Interactive Twinkling Sky Stars anchored near the top stage */}
       <div className="absolute top-48 left-12 z-10 hidden lg:block">
-        <InteractiveTwinkleStar className="h-6 w-6" noteIndex={0} />
+        <InteractiveTwinkleStar
+          className="h-6 w-6"
+          noteIndex={0}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("star", 0) : undefined}
+        />
       </div>
       <div className="absolute top-64 left-24 z-10 hidden xl:block">
         <InteractiveTwinkleStar
           className="h-4 w-4"
           noteIndex={2}
           colorClass="text-cream-50"
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("star", 2) : undefined}
         />
       </div>
       <div className="absolute top-48 right-12 z-10 hidden lg:block">
-        <InteractiveTwinkleStar className="h-6 w-6" noteIndex={4} />
+        <InteractiveTwinkleStar
+          className="h-6 w-6"
+          noteIndex={4}
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("star", 4) : undefined}
+        />
       </div>
       <div className="absolute top-64 right-24 z-10 hidden xl:block">
         <InteractiveTwinkleStar
           className="h-4 w-4"
           noteIndex={5}
           colorClass="text-cream-50"
+          onTap={effectiveOrganizer ? () => void triggerTvSfx("star", 5) : undefined}
         />
       </div>
 
@@ -707,23 +780,38 @@ export function LiveRevealRoom({
               </>
             ) : (
               <>
-                <HolidayMusicPlayer compact />
-
-                {effectiveOrganizer && (
+                {effectiveOrganizer ? (
                   <button
                     type="button"
                     disabled={busyAction}
                     onClick={() => void sendRevealAction("TOGGLE_MUSIC")}
-                    title="Reproducir o pausar música navideña directamente en la TV"
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors disabled:opacity-50 ${
+                    title={
+                      event.musicPlaying
+                        ? "Pausar música navideña en la TV"
+                        : "Reproducir música navideña en la TV"
+                    }
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-4 pl-2 text-[11px] font-bold tracking-wider uppercase shadow-md transition-colors disabled:opacity-50 ${
                       event.musicPlaying
                         ? "border-gold-300 bg-gold-500 text-pine-950 hover:bg-gold-300"
-                        : "border-gold-500/70 bg-pine-900 text-gold-300 hover:bg-pine-800"
+                        : "border-gold-500/80 bg-pine-950 text-gold-300 hover:bg-pine-800"
                     }`}
                   >
-                    <UiIcon name="music" className="h-3.5 w-3.5" />
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+                        event.musicPlaying
+                          ? "border-pine-950/30 bg-crimson-600 text-cream-50"
+                          : "border-gold-500 bg-pine-800 text-gold-300"
+                      }`}
+                    >
+                      <UiIcon
+                        name={event.musicPlaying ? "pause" : "play"}
+                        className="h-3.5 w-3.5"
+                      />
+                    </span>
                     <span>{event.musicPlaying ? "Música TV ON" : "Música TV"}</span>
                   </button>
+                ) : (
+                  <HolidayMusicPlayer compact />
                 )}
 
                 <button
@@ -836,7 +924,10 @@ export function LiveRevealRoom({
               <div className="animate-editorial-scale mx-auto max-w-xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
                 <div className="rounded-[1.5rem] border border-gold-500/80 px-7 py-10">
                   <div className="inline-block">
-                    <InteractiveGiftBox className="mx-auto h-22 w-22" />
+                    <InteractiveGiftBox
+                      className="mx-auto h-22 w-22"
+                      onTap={effectiveOrganizer ? () => void triggerTvSfx("gift", 0) : undefined}
+                    />
                   </div>
                   <p className="mt-4 text-xs font-bold tracking-wider text-gold-600 uppercase">
                     Preparando el sorteo
@@ -876,7 +967,10 @@ export function LiveRevealRoom({
                       {/* Left Column: Gift + Title + Date + Countdown */}
                       <div className="text-center lg:col-span-6">
                         <div className="inline-block">
-                          <InteractiveGiftBox className="mx-auto h-16 w-16" />
+                          <InteractiveGiftBox
+                            className="mx-auto h-16 w-16"
+                            onTap={effectiveOrganizer ? () => void triggerTvSfx("gift", 0) : undefined}
+                          />
                         </div>
                         <p className="mt-2 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
                           Sala de Revelación en Vivo
@@ -989,7 +1083,10 @@ export function LiveRevealRoom({
                     <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
 
                     <div className="inline-block">
-                      <InteractiveGiftBox className="mx-auto h-22 w-22" />
+                      <InteractiveGiftBox
+                      className="mx-auto h-22 w-22"
+                      onTap={effectiveOrganizer ? () => void triggerTvSfx("gift", 0) : undefined}
+                    />
                     </div>
 
                   <p className="animate-editorial-up delay-75 mt-3 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
@@ -1343,10 +1440,16 @@ export function LiveRevealRoom({
         />
         <div className="pointer-events-none absolute right-0 bottom-0 left-0 z-20 mx-auto hidden w-full max-w-6xl items-end justify-between px-6 sm:flex">
           <div className="pointer-events-auto translate-y-1">
-            <InteractiveSnowyPine className="h-26 w-22" />
+            <InteractiveSnowyPine
+              className="h-26 w-22"
+              onTap={effectiveOrganizer ? () => void triggerTvSfx("pine", 0) : undefined}
+            />
           </div>
           <div className="pointer-events-auto translate-y-1">
-            <InteractiveSnowyPine className="h-26 w-22" />
+            <InteractiveSnowyPine
+              className="h-26 w-22"
+              onTap={effectiveOrganizer ? () => void triggerTvSfx("pine", 1) : undefined}
+            />
           </div>
         </div>
       </div>
