@@ -51,6 +51,7 @@ interface RevealEnvelopeProps {
     playing: boolean;
     positionSec: number;
     captions: boolean;
+    fullscreen?: boolean;
   }) => void;
 }
 

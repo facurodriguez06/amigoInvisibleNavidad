@@ -15,6 +15,7 @@ export interface DareMediaState {
   playing: boolean;
   positionSec: number;
   captions: boolean;
+  fullscreen?: boolean;
   updatedAt: string;
 }
 

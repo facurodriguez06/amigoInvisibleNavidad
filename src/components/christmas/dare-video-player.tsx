@@ -33,6 +33,7 @@ export function DareVideoPlayer({
     playing: boolean;
     positionSec: number;
     captions: boolean;
+    fullscreen?: boolean;
   }) => void;
   onStartTvMedia?: () => void;
   onStopTvMedia?: () => void;
@@ -59,11 +60,17 @@ export function DareVideoPlayer({
 
   const captionsOn = Boolean(mediaState?.captions);
   const captionsRef = useRef(captionsOn);
+  const fullscreenOn = Boolean(mediaState?.fullscreen);
+  const fullscreenRef = useRef(fullscreenOn);
   const onSyncMediaRef = useRef(onSyncMedia);
 
   useEffect(() => {
     captionsRef.current = captionsOn;
   }, [captionsOn]);
+
+  useEffect(() => {
+    fullscreenRef.current = fullscreenOn;
+  }, [fullscreenOn]);
 
   useEffect(() => {
     onSyncMediaRef.current = onSyncMedia;
@@ -153,6 +160,7 @@ export function DareVideoPlayer({
                   playing: true,
                   positionSec: roundedPos,
                   captions: captionsRef.current,
+                  fullscreen: fullscreenRef.current,
                 });
               } else if (
                 state === YT.PlayerState.PAUSED ||
@@ -164,6 +172,7 @@ export function DareVideoPlayer({
                   playing: false,
                   positionSec: roundedPos,
                   captions: captionsRef.current,
+                  fullscreen: fullscreenRef.current,
                 });
               }
             },
@@ -190,6 +199,7 @@ export function DareVideoPlayer({
               playing: isPlayingRef.current,
               positionSec: Math.floor(actual),
               captions: captionsRef.current,
+              fullscreen: fullscreenRef.current,
             });
           }
           lastReportedTimeRef.current = actual;
@@ -216,6 +226,34 @@ export function DareVideoPlayer({
     };
   }, [isHostMode, challenge.id, challenge.youtubeId, challenge.startSec]);
 
+  // Mirror laptop fullscreen enter/exit straight onto the TV video stage
+  useEffect(() => {
+    if (!isHostMode) return;
+    const handleFullscreenChange = () => {
+      const nextFs = Boolean(document.fullscreenElement);
+      fullscreenRef.current = nextFs;
+      let pos = lastReportedTimeRef.current;
+      if (playerReadyRef.current && hostPlayerRef.current) {
+        try {
+          pos = Math.max(0, Math.floor(hostPlayerRef.current.getCurrentTime()));
+        } catch {
+          // Keep last known position
+        }
+      }
+      onSyncMediaRef.current?.({
+        playing: isPlayingRef.current,
+        positionSec: Math.floor(pos),
+        captions: captionsRef.current,
+        fullscreen: nextFs,
+      });
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, [isHostMode]);
+
   // TV mode: postMessage sync without reloading iframe on play/pause/seek
   const sendYtCommandToTv = useCallback(
     (func: string, args: unknown[] = []) => {
@@ -228,11 +266,16 @@ export function DareVideoPlayer({
   );
 
   const applyRemoteStateToTv = useCallback(
-    (state: { playing: boolean; positionSec: number }) => {
-      sendYtCommandToTv("seekTo", [
-        Math.max(0, Math.round(state.positionSec)),
-        true,
-      ]);
+    (state: DareMediaState) => {
+      let targetSec = Math.max(0, Math.round(state.positionSec));
+      if (state.playing && state.updatedAt) {
+        const updatedMs = new Date(state.updatedAt).getTime();
+        if (!Number.isNaN(updatedMs)) {
+          const elapsed = Math.max(0, (Date.now() - updatedMs) / 1000);
+          targetSec = Math.round(state.positionSec + Math.min(elapsed, 8));
+        }
+      }
+      sendYtCommandToTv("seekTo", [targetSec, true]);
       sendYtCommandToTv(state.playing ? "playVideo" : "pauseVideo");
     },
     [sendYtCommandToTv]
@@ -253,8 +296,7 @@ export function DareVideoPlayer({
     }, 250);
   }, [tvMode, mediaState, applyRemoteStateToTv]);
 
-  function handleToggleSubtitles() {
-    if (!onSyncMedia) return;
+  function getHostCurrentPosition(): number {
     let pos = mediaState?.positionSec ?? challenge.startSec;
     if (playerReadyRef.current && hostPlayerRef.current) {
       try {
@@ -263,17 +305,38 @@ export function DareVideoPlayer({
         // Use fallback position
       }
     }
+    return Math.floor(pos);
+  }
+
+  function handleToggleSubtitles() {
+    if (!onSyncMedia) return;
     const playingNow = isHostMode
       ? isPlayingRef.current
-      : Boolean(mediaState?.playing ?? dareStartedAt);
+      : Boolean(mediaState?.playing);
     onSyncMedia({
       playing: playingNow,
-      positionSec: Math.floor(pos),
+      positionSec: getHostCurrentPosition(),
       captions: !captionsOn,
+      fullscreen: fullscreenOn,
     });
   }
 
-  const isPlaying = mediaState ? mediaState.playing : Boolean(dareStartedAt);
+  function handleToggleTvFullscreen() {
+    if (!onSyncMedia) return;
+    const nextFs = !fullscreenOn;
+    fullscreenRef.current = nextFs;
+    const playingNow = isHostMode
+      ? isPlayingRef.current
+      : Boolean(mediaState?.playing);
+    onSyncMedia({
+      playing: playingNow,
+      positionSec: getHostCurrentPosition(),
+      captions: captionsOn,
+      fullscreen: nextFs,
+    });
+  }
+
+  const isPlaying = Boolean(mediaState?.playing);
   const initialStartSec = Math.floor(
     mediaState ? mediaState.positionSec : challenge.startSec
   );
@@ -373,20 +436,42 @@ export function DareVideoPlayer({
             >
               {captionsOn ? "Subtítulos TV ON" : "Subtítulos TV OFF"}
             </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleToggleTvFullscreen}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase transition-colors disabled:opacity-50 ${
+                fullscreenOn
+                  ? "border-gold-300 bg-gold-500 text-pine-950 hover:bg-gold-300"
+                  : "border-cream-50/25 bg-pine-900 text-cream-200 hover:bg-pine-800"
+              }`}
+            >
+              <UiIcon name="fullscreen" className="h-3 w-3" />
+              <span>
+                {fullscreenOn ? "Salir grande en TV" : "Video grande en TV"}
+              </span>
+            </button>
           </div>
         </div>
       )}
 
       {/* Embedded YouTube Player */}
       <div
-        className={`overflow-hidden rounded-xl border border-gold-500/50 bg-pine-950 ${
-          compact ? "mt-2.5" : "mt-3"
-        }`}
+        className={
+          tvMode && fullscreenOn
+            ? "fixed inset-0 z-50 h-screen w-screen rounded-none border-0 bg-pine-950"
+            : `overflow-hidden rounded-xl border border-gold-500/50 bg-pine-950 ${
+                compact ? "mt-2.5" : "mt-3"
+              }`
+        }
       >
         <div
-          className={`relative aspect-video w-full ${
-            compact ? "max-h-[56vh]" : ""
-          }`}
+          className={
+            tvMode && fullscreenOn
+              ? "relative h-full w-full"
+              : `relative aspect-video w-full ${compact ? "max-h-[56vh]" : ""}`
+          }
         >
           {isHostMode ? (
             <div

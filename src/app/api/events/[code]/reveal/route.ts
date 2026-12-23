@@ -28,6 +28,7 @@ const revealActionSchema = z.object({
       playing: z.boolean(),
       positionSec: z.number().min(0).max(3600),
       captions: z.boolean(),
+      fullscreen: z.boolean().optional(),
     })
     .optional(),
 });
@@ -156,11 +157,14 @@ export async function POST(
           );
         }
         nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
-        nextDareStartedAt = parsed.data.mediaState.playing ? new Date() : null;
+        nextDareStartedAt = event.dareStartedAt
+          ? new Date(event.dareStartedAt)
+          : null;
         nextMediaState = {
           playing: parsed.data.mediaState.playing,
           positionSec: Math.max(0, Math.round(parsed.data.mediaState.positionSec)),
           captions: parsed.data.mediaState.captions,
+          fullscreen: Boolean(parsed.data.mediaState.fullscreen),
           updatedAt: new Date().toISOString(),
         };
         break;
@@ -168,23 +172,13 @@ export async function POST(
       case "START_DARE_MEDIA": {
         nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
         nextDareStartedAt = new Date();
-        nextMediaState = {
-          playing: true,
-          positionSec: 0,
-          captions: event.mediaState?.captions ?? false,
-          updatedAt: new Date().toISOString(),
-        };
+        nextMediaState = undefined;
         break;
       }
       case "STOP_DARE_MEDIA": {
         nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
         nextDareStartedAt = null;
-        nextMediaState = {
-          playing: false,
-          positionSec: event.mediaState?.positionSec ?? 0,
-          captions: event.mediaState?.captions ?? false,
-          updatedAt: new Date().toISOString(),
-        };
+        nextMediaState = undefined;
         break;
       }
       case "START": {

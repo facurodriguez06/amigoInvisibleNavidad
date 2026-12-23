@@ -155,11 +155,12 @@ export function LiveRevealRoom({
 
     void syncOnce();
 
+    const pollMs = tvMode ? 500 : POLL_INTERVAL_MS;
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         void syncOnce();
       }
-    }, POLL_INTERVAL_MS);
+    }, pollMs);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -173,7 +174,7 @@ export function LiveRevealRoom({
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [code]);
+  }, [code, tvMode]);
 
   // Synchronized countdown timer against server-aligned revealAt timestamp
   const revealPhase = snapshot?.event.revealPhase;
@@ -253,7 +254,12 @@ export function LiveRevealRoom({
   const sendRevealAction = useCallback(
     async (
       action: RevealAction,
-      mediaState?: { playing: boolean; positionSec: number; captions: boolean }
+      mediaState?: {
+        playing: boolean;
+        positionSec: number;
+        captions: boolean;
+        fullscreen?: boolean;
+      }
     ) => {
       if (busyAction) return;
       setBusyAction(true);
