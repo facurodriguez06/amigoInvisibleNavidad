@@ -41,6 +41,7 @@ interface RevealEnvelopeProps {
   tvMode?: boolean;
   dareStartedAt?: string | null;
   mediaState?: DareMediaState | null;
+  isProjectingTv?: boolean;
   busy?: boolean;
   onRevealClick?: () => void;
   onRerollDare?: () => void;
@@ -156,6 +157,7 @@ export function RevealEnvelope({
   tvMode = false,
   dareStartedAt = null,
   mediaState = null,
+  isProjectingTv = false,
   busy = false,
   onRevealClick,
   onRerollDare,
@@ -511,8 +513,11 @@ export function RevealEnvelope({
                     dareStartedAt={dareStartedAt}
                     mediaState={mediaState}
                     isOrganizer={isOrganizer}
+                    isProjectingTv={isProjectingTv}
                     busy={busy}
                     onSyncMedia={onSyncMedia}
+                    onStartTvMedia={onStartTvMedia}
+                    onStopTvMedia={onStopTvMedia}
                   />
                 )}
 
@@ -521,39 +526,19 @@ export function RevealEnvelope({
                 )}
 
                 {timedSeconds !== null && (
-                  <>
-                    {isOrganizer && !tvMode && onStartTvMedia && onStopTvMedia && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {dareStartedAt ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={onStopTvMedia}
-                            className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-pine-900 px-4 py-2 text-xs font-extrabold tracking-wider text-gold-300 uppercase hover:bg-pine-800 disabled:opacity-50"
-                          >
-                            <UiIcon name="pause" className="h-3.5 w-3.5" />
-                            <span>Detener reloj en TV</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={onStartTvMedia}
-                            className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-300 bg-gold-500 px-5 py-2 text-xs font-extrabold tracking-wider text-pine-950 uppercase hover:bg-gold-300 disabled:opacity-50"
-                          >
-                            <UiIcon name="play" className="h-3.5 w-3.5" />
-                            <span>Iniciar reloj en TV</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    <TimedDareStopwatch
-                      key={`${dare.text}-${dareStartedAt ?? "idle"}`}
-                      seconds={timedSeconds}
-                      syncedStartedAt={dareStartedAt}
-                      tvMode={tvMode}
-                    />
-                  </>
+                  <TimedDareStopwatch
+                    key={`${dare.text}-${dareStartedAt ?? "idle"}`}
+                    seconds={timedSeconds}
+                    syncedStartedAt={dareStartedAt}
+                    tvMode={tvMode}
+                    onRemoteStart={
+                      isOrganizer && !tvMode ? onStartTvMedia : undefined
+                    }
+                    onRemoteStop={
+                      isOrganizer && !tvMode ? onStopTvMedia : undefined
+                    }
+                    busy={busy}
+                  />
                 )}
               </div>
             </div>

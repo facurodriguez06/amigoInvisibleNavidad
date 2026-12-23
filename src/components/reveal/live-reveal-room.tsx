@@ -80,6 +80,7 @@ export function LiveRevealRoom({
   const [actionError, setActionError] = useState<string | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [tvModalOpen, setTvModalOpen] = useState(false);
+  const [isProjectingTv, setIsProjectingTv] = useState(false);
   const [castError, setCastError] = useState<string | null>(null);
   const [tvLinkCopied, setTvLinkCopied] = useState(false);
   const [pinInput, setPinInput] = useState("");
@@ -372,6 +373,30 @@ export function LiveRevealRoom({
     return `${window.location.origin}/sala/${safeCode}/tv`;
   }
 
+  // Restore whether this host session is currently projecting to a TV
+  useEffect(() => {
+    if (tvMode) return;
+    const timer = setTimeout(() => {
+      try {
+        if (sessionStorage.getItem(`navidad-tv-projecting-${code}`) === "1") {
+          setIsProjectingTv(true);
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [code, tvMode]);
+
+  function markProjectingTv() {
+    setIsProjectingTv(true);
+    try {
+      sessionStorage.setItem(`navidad-tv-projecting-${code}`, "1");
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
   async function handleNativeCast() {
     setCastError(null);
     const tvUrl = getTvUrl();
@@ -389,6 +414,7 @@ export function LiveRevealRoom({
     try {
       const request = new PresentationRequestApi([tvUrl]);
       await request.start();
+      markProjectingTv();
       setTvModalOpen(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
@@ -403,6 +429,7 @@ export function LiveRevealRoom({
 
   function handleOpenTvWindow() {
     setCastError(null);
+    markProjectingTv();
     window.open(getTvUrl(), "navidad-tv", "noopener,noreferrer");
     setTvModalOpen(false);
   }
@@ -410,6 +437,7 @@ export function LiveRevealRoom({
   async function handleCopyTvLink() {
     try {
       await navigator.clipboard.writeText(getTvUrl());
+      markProjectingTv();
       setTvLinkCopied(true);
       setTimeout(() => setTvLinkCopied(false), 2200);
     } catch {
@@ -1059,6 +1087,7 @@ export function LiveRevealRoom({
                     tvMode={tvMode}
                     dareStartedAt={event.dareStartedAt}
                     mediaState={event.mediaState}
+                    isProjectingTv={isProjectingTv}
                     busy={busyAction}
                     onRevealClick={() => void sendRevealAction("REVEAL_CURRENT")}
                     onRerollDare={() => void sendRevealAction("REROLL_DARE")}

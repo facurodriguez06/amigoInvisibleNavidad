@@ -306,20 +306,27 @@ export function TimedDareStopwatch({
   seconds,
   syncedStartedAt = null,
   tvMode = false,
+  onRemoteStart,
+  onRemoteStop,
+  busy = false,
 }: {
   seconds: number;
   syncedStartedAt?: string | null;
   tvMode?: boolean;
+  onRemoteStart?: () => void;
+  onRemoteStop?: () => void;
+  busy?: boolean;
 }) {
   const [running, setRunning] = useState(false);
   const [remaining, setRemaining] = useState(seconds);
   const [syncedRemaining, setSyncedRemaining] = useState<number | null>(null);
 
   const isSynced = Boolean(syncedStartedAt);
+  const hasRemoteControls = Boolean(onRemoteStart && onRemoteStop);
 
-  // Local manual timer (when host clicks "Iniciar reloj" on their own screen)
+  // Local manual timer (when guest clicks "Iniciar reloj" on their own screen)
   useEffect(() => {
-    if (isSynced || !running) return;
+    if (isSynced || !running || hasRemoteControls) return;
     const id = setInterval(() => {
       setRemaining((prev) => {
         if (prev <= 1) {
@@ -330,7 +337,7 @@ export function TimedDareStopwatch({
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [isSynced, running]);
+  }, [isSynced, running, hasRemoteControls]);
 
   // Remote synchronized timer driven by host's dareStartedAt timestamp
   useEffect(() => {
@@ -393,7 +400,36 @@ export function TimedDareStopwatch({
         </span>
       </div>
 
-      {!tvMode && !isSynced && (
+      {!tvMode && hasRemoteControls && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (isSynced && !done) {
+                onRemoteStop?.();
+              } else {
+                onRemoteStart?.();
+              }
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500 bg-pine-950 px-3.5 py-1.5 text-[11px] font-extrabold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-800 disabled:opacity-50"
+          >
+            <UiIcon
+              name={isSynced && !done ? "pause" : "play"}
+              className="h-3 w-3"
+            />
+            <span>
+              {isSynced && !done
+                ? "Detener"
+                : done
+                  ? "Reiniciar"
+                  : "Iniciar reloj"}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {!tvMode && !hasRemoteControls && !isSynced && (
         <div className="flex items-center gap-2">
           <button
             type="button"
