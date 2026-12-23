@@ -10,6 +10,7 @@ import {
   extractDareDurationSeconds,
   findKaraokeSongByDareText,
 } from "@/lib/domain/karaoke";
+import type { DareMediaState } from "@/lib/domain/types";
 import { DareVideoPlayer } from "./dare-video-player";
 import {
   KaraokeDarePlayer,
@@ -39,12 +40,17 @@ interface RevealEnvelopeProps {
   isOrganizer?: boolean;
   tvMode?: boolean;
   dareStartedAt?: string | null;
-  tvAudioUnlocked?: boolean;
+  mediaState?: DareMediaState | null;
   busy?: boolean;
   onRevealClick?: () => void;
   onRerollDare?: () => void;
   onStartTvMedia?: () => void;
   onStopTvMedia?: () => void;
+  onSyncMedia?: (next: {
+    playing: boolean;
+    positionSec: number;
+    captions: boolean;
+  }) => void;
 }
 
 const COUNTDOWN_TOTAL_SECONDS = 2.0;
@@ -149,12 +155,13 @@ export function RevealEnvelope({
   isOrganizer = false,
   tvMode = false,
   dareStartedAt = null,
-  tvAudioUnlocked = false,
+  mediaState = null,
   busy = false,
   onRevealClick,
   onRerollDare,
   onStartTvMedia,
   onStopTvMedia,
+  onSyncMedia,
 }: RevealEnvelopeProps) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
@@ -404,7 +411,7 @@ export function RevealEnvelope({
                     compact
                     tvMode
                     dareStartedAt={dareStartedAt}
-                    tvAudioUnlocked={tvAudioUnlocked}
+                    mediaState={mediaState}
                   />
                 )}
                 {karaokeSong && (
@@ -502,11 +509,10 @@ export function RevealEnvelope({
                     challenge={videoChallenge}
                     tvMode={tvMode}
                     dareStartedAt={dareStartedAt}
-                    tvAudioUnlocked={tvAudioUnlocked}
+                    mediaState={mediaState}
                     isOrganizer={isOrganizer}
                     busy={busy}
-                    onStartTvMedia={onStartTvMedia}
-                    onStopTvMedia={onStopTvMedia}
+                    onSyncMedia={onSyncMedia}
                   />
                 )}
 

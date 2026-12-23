@@ -80,7 +80,6 @@ export function LiveRevealRoom({
   const [actionError, setActionError] = useState<string | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [tvModalOpen, setTvModalOpen] = useState(false);
-  const [tvAudioUnlocked, setTvAudioUnlocked] = useState(false);
   const [castError, setCastError] = useState<string | null>(null);
   const [tvLinkCopied, setTvLinkCopied] = useState(false);
   const [pinInput, setPinInput] = useState("");
@@ -251,7 +250,10 @@ export function LiveRevealRoom({
   }, [snapshot, soundEnabled]);
 
   const sendRevealAction = useCallback(
-    async (action: RevealAction) => {
+    async (
+      action: RevealAction,
+      mediaState?: { playing: boolean; positionSec: number; captions: boolean }
+    ) => {
       if (busyAction) return;
       setBusyAction(true);
       setActionError(null);
@@ -264,7 +266,9 @@ export function LiveRevealRoom({
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action }),
+            body: JSON.stringify(
+              mediaState ? { action, mediaState } : { action }
+            ),
           }
         );
         if (res.ok) {
@@ -353,9 +357,6 @@ export function LiveRevealRoom({
   }
 
   function handleToggleFullscreen() {
-    if (tvMode) {
-      setTvAudioUnlocked(true);
-    }
     if (!document.fullscreenElement) {
       void document.documentElement.requestFullscreen?.();
     } else {
@@ -478,8 +479,8 @@ export function LiveRevealRoom({
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-pine-900 text-cream-50">
-      {/* 60fps Flat Geometric Snowfall */}
-      <SnowfallCanvas density={46} tone="dark" />
+      {/* 60fps Flat Geometric Snowfall (disabled in TV mode to keep Chromecast smooth) */}
+      {!tvMode && <SnowfallCanvas density={46} tone="dark" />}
 
       {/* 60fps Flat Paper Confetti & Gold Star Burst on Every Reveal */}
       <CelebrationBurstCanvas triggerKey={burstKey} />
@@ -493,19 +494,19 @@ export function LiveRevealRoom({
           variant="crimson"
           className="h-32 w-12"
           pitchIndex={0}
-          idleClass="animate-bauble-slow"
+          idleClass={tvMode ? "" : "animate-bauble-slow"}
         />
         <InteractiveHangingStar
           variant="gold"
           className="h-36 w-13"
           noteIndex={1}
-          idleClass="animate-bauble-slower"
+          idleClass={tvMode ? "" : "animate-bauble-slower"}
         />
         <InteractiveBauble
           variant="snowflake"
           className="h-26 w-11"
           pitchIndex={2}
-          idleClass="animate-bauble-slow"
+          idleClass={tvMode ? "" : "animate-bauble-slow"}
         />
       </div>
       <div className="absolute top-16 right-5 z-10 hidden gap-2 xl:flex">
@@ -513,19 +514,19 @@ export function LiveRevealRoom({
           variant="snowflake"
           className="h-26 w-11"
           pitchIndex={2}
-          idleClass="animate-bauble-slow"
+          idleClass={tvMode ? "" : "animate-bauble-slow"}
         />
         <InteractiveHangingStar
           variant="gold"
           className="h-36 w-13"
           noteIndex={4}
-          idleClass="animate-bauble-slower"
+          idleClass={tvMode ? "" : "animate-bauble-slower"}
         />
         <InteractiveBauble
           variant="crimson"
           className="h-32 w-12"
           pitchIndex={3}
-          idleClass="animate-bauble-slow"
+          idleClass={tvMode ? "" : "animate-bauble-slow"}
         />
       </div>
 
@@ -1057,12 +1058,13 @@ export function LiveRevealRoom({
                     isOrganizer={effectiveOrganizer}
                     tvMode={tvMode}
                     dareStartedAt={event.dareStartedAt}
-                    tvAudioUnlocked={tvAudioUnlocked}
+                    mediaState={event.mediaState}
                     busy={busyAction}
                     onRevealClick={() => void sendRevealAction("REVEAL_CURRENT")}
                     onRerollDare={() => void sendRevealAction("REROLL_DARE")}
                     onStartTvMedia={() => void sendRevealAction("START_DARE_MEDIA")}
                     onStopTvMedia={() => void sendRevealAction("STOP_DARE_MEDIA")}
+                    onSyncMedia={(next) => void sendRevealAction("SYNC_MEDIA", next)}
                   />
 
                   {/* Rounded Progress Indicator Pills */}

@@ -5,6 +5,7 @@ import { getRepository } from "@/lib/db";
 import { normalizeRoomCode } from "@/lib/domain/code";
 import { pickAlternateDare, pickDaresForAssignments } from "@/lib/domain/dares";
 import { buildLiveRoomSnapshot } from "@/lib/domain/live-room";
+import type { DareMediaState } from "@/lib/domain/types";
 
 const COUNTDOWN_DURATION_MS = 2000;
 
@@ -15,12 +16,20 @@ const revealActionSchema = z.object({
     "REROLL_DARE",
     "START_DARE_MEDIA",
     "STOP_DARE_MEDIA",
+    "SYNC_MEDIA",
     "TOGGLE_MUSIC",
     "NEXT",
     "PREVIOUS",
     "FINISH",
     "RESET_LOBBY",
   ]),
+  mediaState: z
+    .object({
+      playing: z.boolean(),
+      positionSec: z.number().min(0).max(3600),
+      captions: z.boolean(),
+    })
+    .optional(),
 });
 
 export async function POST(
@@ -105,6 +114,7 @@ export async function POST(
         revealPhase: event.revealPhase,
         revealAt: event.revealAt ? new Date(event.revealAt) : null,
         dareStartedAt: null,
+        mediaState: null,
       });
       const snapshot = buildLiveRoomSnapshot({
         event: resetEvent,
@@ -123,6 +133,7 @@ export async function POST(
     let nextRevealAt: Date | null = null;
     let nextDareStartedAt: Date | null = null;
     let nextMusicPlaying: boolean | undefined;
+    let nextMediaState: DareMediaState | null | undefined = null;
     let markRevealedOrder: number | undefined;
 
     let activeAssignments = assignments;
@@ -134,16 +145,46 @@ export async function POST(
           ? new Date(event.dareStartedAt)
           : null;
         nextMusicPlaying = !event.musicPlaying;
+        nextMediaState = undefined;
+        break;
+      }
+      case "SYNC_MEDIA": {
+        if (!parsed.data.mediaState) {
+          return NextResponse.json(
+            { error: "Estado multimedia requerido." },
+            { status: 400 }
+          );
+        }
+        nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
+        nextDareStartedAt = parsed.data.mediaState.playing ? new Date() : null;
+        nextMediaState = {
+          playing: parsed.data.mediaState.playing,
+          positionSec: Math.max(0, Math.round(parsed.data.mediaState.positionSec)),
+          captions: parsed.data.mediaState.captions,
+          updatedAt: new Date().toISOString(),
+        };
         break;
       }
       case "START_DARE_MEDIA": {
         nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
         nextDareStartedAt = new Date();
+        nextMediaState = {
+          playing: true,
+          positionSec: 0,
+          captions: event.mediaState?.captions ?? false,
+          updatedAt: new Date().toISOString(),
+        };
         break;
       }
       case "STOP_DARE_MEDIA": {
         nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
         nextDareStartedAt = null;
+        nextMediaState = {
+          playing: false,
+          positionSec: event.mediaState?.positionSec ?? 0,
+          captions: event.mediaState?.captions ?? false,
+          updatedAt: new Date().toISOString(),
+        };
         break;
       }
       case "START": {
@@ -231,6 +272,7 @@ export async function POST(
       revealAt: nextRevealAt,
       dareStartedAt: nextDareStartedAt,
       musicPlaying: nextMusicPlaying,
+      mediaState: nextMediaState,
       markRevealedOrder,
     });
 

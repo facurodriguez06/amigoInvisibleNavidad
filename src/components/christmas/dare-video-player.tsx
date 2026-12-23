@@ -1,42 +1,146 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { holidayMusicBox } from "@/lib/audio/holiday-chimes";
 import type { DareVideoChallenge } from "@/lib/domain/dare-media";
+import type { DareMediaState } from "@/lib/domain/types";
 import { TimedDareStopwatch } from "./karaoke-player";
 import { ChristmasStar, UiIcon } from "./ornaments";
+
+const MAX_SEEK_SECONDS = 240;
+
+function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
 
 export function DareVideoPlayer({
   challenge,
   compact = false,
   tvMode = false,
   dareStartedAt = null,
-  tvAudioUnlocked = false,
+  mediaState = null,
   isOrganizer = false,
   busy = false,
-  onStartTvMedia,
-  onStopTvMedia,
+  onSyncMedia,
 }: {
   challenge: DareVideoChallenge;
   compact?: boolean;
   tvMode?: boolean;
   dareStartedAt?: string | null;
-  tvAudioUnlocked?: boolean;
+  mediaState?: DareMediaState | null;
   isOrganizer?: boolean;
   busy?: boolean;
-  onStartTvMedia?: () => void;
-  onStopTvMedia?: () => void;
+  onSyncMedia?: (next: {
+    playing: boolean;
+    positionSec: number;
+    captions: boolean;
+  }) => void;
 }) {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const lastAppliedKeyRef = useRef<string>("");
+  const [sliderDraft, setSliderDraft] = useState<number | null>(null);
+  const [clockTick, setClockTick] = useState<{
+    anchor: string | null;
+    elapsed: number;
+  }>({ anchor: null, elapsed: 0 });
+
   // Pause ambient holiday music box while a video/karaoke challenge is on screen
   useEffect(() => {
     holidayMusicBox.stop();
   }, [challenge.id]);
 
-  const shouldAutoplay = tvMode && Boolean(dareStartedAt);
-  const autoplayParam = shouldAutoplay ? "&autoplay=1&mute=0" : "";
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?start=${challenge.startSec}&rel=0&modestbranding=1&playsinline=1${autoplayParam}`;
+  const isPlaying = mediaState ? mediaState.playing : Boolean(dareStartedAt);
+  const captionsOn = Boolean(mediaState?.captions);
+  const basePosSec = mediaState ? mediaState.positionSec : challenge.startSec;
+  const anchorKey = mediaState?.updatedAt ?? dareStartedAt ?? null;
+
+  // Tick local estimated playback position without synchronous setState in effect
+  useEffect(() => {
+    if (!isPlaying || !anchorKey) return;
+    const anchorMs = new Date(anchorKey).getTime();
+    const interval = setInterval(() => {
+      const elapsed = Math.max(0, (Date.now() - anchorMs) / 1000);
+      setClockTick({ anchor: anchorKey, elapsed });
+    }, 500);
+    return () => clearInterval(interval);
+  }, [isPlaying, anchorKey]);
+
+  const estimatedElapsed =
+    isPlaying && anchorKey && clockTick.anchor === anchorKey
+      ? clockTick.elapsed
+      : 0;
+  const currentPosSec = Math.min(
+    MAX_SEEK_SECONDS,
+    Math.max(0, basePosSec + estimatedElapsed)
+  );
+  const displayPosSec = sliderDraft ?? currentPosSec;
+
+  const sendYtCommand = useCallback(
+    (func: string, args: unknown[] = []) => {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "command", func, args }),
+        "*"
+      );
+    },
+    []
+  );
+
+  const applyRemoteStateToIframe = useCallback(
+    (state: { playing: boolean; positionSec: number }) => {
+      sendYtCommand("seekTo", [Math.max(0, Math.round(state.positionSec)), true]);
+      sendYtCommand(state.playing ? "playVideo" : "pauseVideo");
+    },
+    [sendYtCommand]
+  );
+
+  // Sync TV (and organizer preview) iframe via postMessage without reloading on play/pause/seek
+  useEffect(() => {
+    if (!mediaState || (!tvMode && !isOrganizer)) return;
+    const key = `${mediaState.updatedAt}-${mediaState.playing}-${mediaState.positionSec}`;
+    if (lastAppliedKeyRef.current === key) return;
+    lastAppliedKeyRef.current = key;
+    applyRemoteStateToIframe(mediaState);
+  }, [mediaState, tvMode, isOrganizer, applyRemoteStateToIframe]);
+
+  const handleIframeLoad = useCallback(() => {
+    if (!mediaState || (!tvMode && !isOrganizer)) return;
+    // Give YouTube IFrame API a moment to attach its message listener after load
+    setTimeout(() => {
+      applyRemoteStateToIframe(mediaState);
+    }, 250);
+  }, [mediaState, tvMode, isOrganizer, applyRemoteStateToIframe]);
+
+  function emitSync(next: {
+    playing: boolean;
+    positionSec: number;
+    captions: boolean;
+  }) {
+    const clamped = {
+      playing: next.playing,
+      positionSec: Math.min(
+        MAX_SEEK_SECONDS,
+        Math.max(0, Math.round(next.positionSec))
+      ),
+      captions: next.captions,
+    };
+    if (next.captions === captionsOn) {
+      applyRemoteStateToIframe(clamped);
+    }
+    onSyncMedia?.(clamped);
+  }
+
+  const initialStartSec = Math.floor(
+    mediaState ? mediaState.positionSec : challenge.startSec
+  );
+  const autoplayFlag = tvMode && isPlaying ? 1 : 0;
+  const captionsFlag = captionsOn ? 1 : 0;
+  const embedUrl = `https://www.youtube-nocookie.com/embed/${challenge.youtubeId}?enablejsapi=1&cc_load_policy=${captionsFlag}&cc_lang_pref=es&rel=0&modestbranding=1&playsinline=1&autoplay=${autoplayFlag}&mute=0&start=${initialStartSec}`;
   const watchUrl = `https://www.youtube.com/watch?v=${challenge.youtubeId}&t=${challenge.startSec}s`;
-  const iframeKey = `${challenge.id}-${shouldAutoplay ? dareStartedAt : "idle"}`;
+  // Only remount iframe when challenge or subtitle setting changes; play/pause/seek use postMessage
+  const iframeKey = `${challenge.id}-${captionsOn ? "cc1" : "cc0"}`;
 
   const kindBadgeLabel =
     challenge.kind === "KARAOKE_VIDEO"
@@ -87,46 +191,156 @@ export function DareVideoPlayer({
         <p className="mt-2 text-xs text-cream-200/85">{challenge.tip}</p>
       )}
 
-      {/* Host remote playback control synced live to TV */}
-      {isOrganizer && !tvMode && onStartTvMedia && onStopTvMedia && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {dareStartedAt ? (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={onStartTvMedia}
-                className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-300 bg-gold-500 px-4 py-2 text-xs font-extrabold tracking-wider text-pine-950 uppercase hover:bg-gold-300 disabled:opacity-50"
-              >
-                <UiIcon name="refresh" className="h-3.5 w-3.5" />
-                <span>Reiniciar desde 0:00</span>
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={onStopTvMedia}
-                className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-pine-950 px-4 py-2 text-xs font-extrabold tracking-wider text-gold-300 uppercase hover:bg-pine-800 disabled:opacity-50"
-              >
-                <UiIcon name="pause" className="h-3.5 w-3.5" />
-                <span>Detener en TV</span>
-              </button>
-            </>
-          ) : (
+      {/* Host Remote Control Bar synced live to TV */}
+      {isOrganizer && !tvMode && onSyncMedia && (
+        <div className="mt-3 rounded-xl border border-gold-500/60 bg-pine-950 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-extrabold tracking-[0.16em] text-gold-300 uppercase">
+              Control remoto de TV
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-cream-100">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isPlaying ? "bg-gold-500" : "bg-cream-200/40"
+                }`}
+              />
+              <span>
+                {isPlaying ? "En reproducción" : "En pausa"} ·{" "}
+                {formatClock(displayPosSec)}
+              </span>
+            </span>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={busy}
-              onClick={onStartTvMedia}
-              className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-300 bg-gold-500 px-5 py-2.5 text-xs font-extrabold tracking-wider text-pine-950 uppercase hover:bg-gold-300 disabled:opacity-50"
+              onClick={() =>
+                emitSync({
+                  playing: !isPlaying,
+                  positionSec: currentPosSec,
+                  captions: captionsOn,
+                })
+              }
+              className="btn-letterpress inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-300 bg-gold-500 px-4 py-2 text-xs font-extrabold tracking-wider text-pine-950 uppercase hover:bg-gold-300 disabled:opacity-50"
             >
-              <UiIcon name="play" className="h-3.5 w-3.5" />
-              <span>Reproducir video y reloj en TV</span>
+              <UiIcon
+                name={isPlaying ? "pause" : "play"}
+                className="h-3.5 w-3.5"
+              />
+              <span>{isPlaying ? "Pausar" : "Play"}</span>
             </button>
-          )}
-          <span className="text-[11px] font-medium text-gold-300/90">
-            {dareStartedAt
-              ? "Reproduciendo en la TV con audio"
-              : "Dispara el video desde 0:00 y el cronómetro en la TV"}
-          </span>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                emitSync({
+                  playing: isPlaying,
+                  positionSec: Math.max(0, currentPosSec - 10),
+                  captions: captionsOn,
+                })
+              }
+              className="inline-flex cursor-pointer items-center rounded-full border border-gold-500/70 bg-pine-900 px-3 py-2 text-xs font-bold text-cream-50 hover:bg-pine-800 disabled:opacity-50"
+            >
+              -10s
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                emitSync({
+                  playing: isPlaying,
+                  positionSec: Math.min(MAX_SEEK_SECONDS, currentPosSec + 10),
+                  captions: captionsOn,
+                })
+              }
+              className="inline-flex cursor-pointer items-center rounded-full border border-gold-500/70 bg-pine-900 px-3 py-2 text-xs font-bold text-cream-50 hover:bg-pine-800 disabled:opacity-50"
+            >
+              +10s
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                emitSync({
+                  playing: true,
+                  positionSec: 0,
+                  captions: captionsOn,
+                })
+              }
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-gold-500/70 bg-pine-900 px-3 py-2 text-xs font-bold text-gold-300 hover:bg-pine-800 disabled:opacity-50"
+            >
+              <UiIcon name="refresh" className="h-3 w-3" />
+              <span>0:00</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                emitSync({
+                  playing: isPlaying,
+                  positionSec: currentPosSec,
+                  captions: !captionsOn,
+                })
+              }
+              className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-2 text-[11px] font-extrabold tracking-wider uppercase transition-colors disabled:opacity-50 ${
+                captionsOn
+                  ? "border-gold-300 bg-crimson-600 text-cream-50 hover:bg-crimson-500"
+                  : "border-cream-50/25 bg-pine-900 text-cream-200 hover:bg-pine-800"
+              }`}
+            >
+              {captionsOn ? "Subtítulos ON" : "Subtítulos OFF"}
+            </button>
+          </div>
+
+          <div className="mt-3 flex items-center gap-2.5">
+            <span className="w-9 text-right font-mono text-[11px] text-gold-300">
+              {formatClock(displayPosSec)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={MAX_SEEK_SECONDS}
+              step={1}
+              value={Math.round(displayPosSec)}
+              aria-label="Posición del video en segundos"
+              onChange={(e) => setSliderDraft(Number(e.target.value))}
+              onPointerUp={() => {
+                if (sliderDraft === null) return;
+                const nextPos = sliderDraft;
+                setSliderDraft(null);
+                emitSync({
+                  playing: isPlaying,
+                  positionSec: nextPos,
+                  captions: captionsOn,
+                });
+              }}
+              onKeyUp={(e) => {
+                if (
+                  e.key === "ArrowLeft" ||
+                  e.key === "ArrowRight" ||
+                  e.key === "Home" ||
+                  e.key === "End"
+                ) {
+                  const nextPos = Number((e.target as HTMLInputElement).value);
+                  setSliderDraft(null);
+                  emitSync({
+                    playing: isPlaying,
+                    positionSec: nextPos,
+                    captions: captionsOn,
+                  });
+                }
+              }}
+              className="h-2 flex-1 cursor-pointer accent-gold-500"
+            />
+            <span className="w-9 font-mono text-[11px] text-cream-200/70">
+              {formatClock(MAX_SEEK_SECONDS)}
+            </span>
+          </div>
         </div>
       )}
 
@@ -142,10 +356,12 @@ export function DareVideoPlayer({
           }`}
         >
           <iframe
+            ref={iframeRef}
             key={iframeKey}
             src={embedUrl}
             title={challenge.title}
             loading="lazy"
+            onLoad={handleIframeLoad}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             className="absolute inset-0 h-full w-full border-0"

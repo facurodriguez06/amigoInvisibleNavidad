@@ -45,6 +45,7 @@ function toEventRecord(row: typeof events.$inferSelect): EventRecord {
     revealAt: row.revealAt ? row.revealAt.toISOString() : null,
     dareStartedAt: row.dareStartedAt ? row.dareStartedAt.toISOString() : null,
     musicPlaying: Boolean(row.musicPlaying),
+    mediaState: row.mediaState ?? null,
     createdAt: row.createdAt.toISOString(),
     drawnAt: row.drawnAt ? row.drawnAt.toISOString() : null,
   };
@@ -104,6 +105,7 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ`;
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS dare_started_at TIMESTAMPTZ`;
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS music_playing BOOLEAN NOT NULL DEFAULT false`;
+    await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS media_state JSONB`;
     await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS events_code_unique ON events (code)`;
 
     await this.sqlClient`
@@ -478,6 +480,9 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
           dareStartedAt: input.dareStartedAt ?? null,
           ...(input.musicPlaying !== undefined
             ? { musicPlaying: input.musicPlaying }
+            : {}),
+          ...(input.mediaState !== undefined
+            ? { mediaState: input.mediaState }
             : {}),
         })
         .where(eq(events.id, input.eventId))

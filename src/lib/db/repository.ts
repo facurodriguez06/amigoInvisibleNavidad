@@ -2,6 +2,7 @@ import type { DareItem } from "@/lib/domain/dares";
 import type { DrawPair } from "@/lib/domain/draw";
 import type {
   AssignmentWithParticipants,
+  DareMediaState,
   EmailStatus,
   EventRecord,
   EventStatus,
@@ -39,6 +40,7 @@ export interface UpdateRevealStateInput {
   revealAt: Date | null;
   dareStartedAt?: Date | null;
   musicPlaying?: boolean;
+  mediaState?: DareMediaState | null;
   markRevealedOrder?: number;
 }
 

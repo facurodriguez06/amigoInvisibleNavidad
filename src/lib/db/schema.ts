@@ -11,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { DareMediaState } from "@/lib/domain/types";
 
 export const events = pgTable(
   "events",
@@ -34,6 +35,7 @@ export const events = pgTable(
     revealAt: timestamp("reveal_at", { withTimezone: true }),
     dareStartedAt: timestamp("dare_started_at", { withTimezone: true }),
     musicPlaying: boolean("music_playing").notNull().default(false),
+    mediaState: jsonb("media_state").$type<DareMediaState | null>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

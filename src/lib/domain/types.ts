@@ -11,6 +11,13 @@ export type RevealPhase =
 
 export type EmailStatus = "PENDING" | "SENT" | "FAILED" | "SIMULATED";
 
+export interface DareMediaState {
+  playing: boolean;
+  positionSec: number;
+  captions: boolean;
+  updatedAt: string;
+}
+
 export interface EventRecord {
   id: number;
   code: string;
@@ -29,6 +36,7 @@ export interface EventRecord {
   revealAt: string | null;
   dareStartedAt: string | null;
   musicPlaying: boolean;
+  mediaState: DareMediaState | null;
   createdAt: string;
   drawnAt: string | null;
 }
@@ -103,6 +111,7 @@ export interface LiveRoomSnapshot {
     revealAt: string | null;
     dareStartedAt: string | null;
     musicPlaying: boolean;
+    mediaState: DareMediaState | null;
     totalParticipants: number;
     confirmedCount: number;
   };
@@ -129,6 +138,7 @@ export type RevealAction =
   | "REROLL_DARE"
   | "START_DARE_MEDIA"
   | "STOP_DARE_MEDIA"
+  | "SYNC_MEDIA"
   | "TOGGLE_MUSIC"
   | "NEXT"
   | "PREVIOUS"
