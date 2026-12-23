@@ -45,6 +45,7 @@ export function DareVideoPlayer({
   const tvContainerRef = useRef<HTMLDivElement | null>(null);
   const tvPlayerRef = useRef<YTPlayer | null>(null);
   const tvReadyRef = useRef(false);
+  const tvHasStartedRef = useRef(false);
   const tvLastAppliedKeyRef = useRef<string>("");
 
   // Host YT.Player refs
@@ -113,6 +114,11 @@ export function DareVideoPlayer({
     const player = tvPlayerRef.current;
     if (!tvReadyRef.current || !player) return;
 
+    // Never seek/pause an unstarted player: doing so replaces YouTube's thumbnail with a solid black frame
+    if (!state.playing && !tvHasStartedRef.current) {
+      return;
+    }
+
     let targetSec = Math.max(0, Math.round(state.positionSec));
     if (state.playing && state.updatedAt) {
       const updatedMs = new Date(state.updatedAt).getTime();
@@ -128,12 +134,20 @@ export function DareVideoPlayer({
 
     try {
       const currentTvTime = Math.max(0, player.getCurrentTime());
-      if (Math.abs(currentTvTime - targetSec) > 1.2) {
-        player.seekTo(targetSec, true);
-      }
+      const shouldSeek =
+        Math.abs(currentTvTime - targetSec) > 1.2 &&
+        !(targetSec === 0 && currentTvTime < 1.2);
+
       if (state.playing) {
+        tvHasStartedRef.current = true;
+        if (shouldSeek) {
+          player.seekTo(targetSec, true);
+        }
         player.playVideo();
       } else {
+        if (shouldSeek) {
+          player.seekTo(targetSec, true);
+        }
         player.pauseVideo();
       }
     } catch {
@@ -295,6 +309,7 @@ export function DareVideoPlayer({
     container.appendChild(targetDiv);
 
     tvReadyRef.current = false;
+    tvHasStartedRef.current = false;
     tvLastAppliedKeyRef.current = "";
 
     void loadYouTubeIframeApi()
@@ -340,6 +355,7 @@ export function DareVideoPlayer({
     return () => {
       cancelled = true;
       tvReadyRef.current = false;
+      tvHasStartedRef.current = false;
       try {
         tvPlayerRef.current?.destroy();
       } catch {

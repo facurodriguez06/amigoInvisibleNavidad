@@ -438,6 +438,18 @@ export function LiveRevealRoom({
     } catch {
       // Ignore storage access errors
     }
+    if (
+      snapshot?.isOrganizer &&
+      snapshot.event.mediaState?.fullscreen &&
+      !snapshot.event.mediaState.playing
+    ) {
+      void syncMediaState({
+        playing: false,
+        positionSec: snapshot.event.mediaState.positionSec,
+        captions: snapshot.event.mediaState.captions,
+        fullscreen: false,
+      });
+    }
   }
 
   async function handleNativeCast() {
