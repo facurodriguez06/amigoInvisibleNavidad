@@ -43,6 +43,7 @@ function toEventRecord(row: typeof events.$inferSelect): EventRecord {
     currentStepIndex: row.currentStepIndex,
     revealPhase: row.revealPhase as RevealPhase,
     revealAt: row.revealAt ? row.revealAt.toISOString() : null,
+    dareStartedAt: row.dareStartedAt ? row.dareStartedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     drawnAt: row.drawnAt ? row.drawnAt.toISOString() : null,
   };
@@ -100,6 +101,7 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS custom_dares JSONB NOT NULL DEFAULT '[]'::jsonb`;
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ`;
     await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ`;
+    await this.sqlClient`ALTER TABLE events ADD COLUMN IF NOT EXISTS dare_started_at TIMESTAMPTZ`;
     await this.sqlClient`CREATE UNIQUE INDEX IF NOT EXISTS events_code_unique ON events (code)`;
 
     await this.sqlClient`
@@ -471,6 +473,7 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
           currentStepIndex: input.currentStepIndex,
           revealPhase: input.revealPhase,
           revealAt: input.revealAt,
+          dareStartedAt: input.dareStartedAt ?? null,
         })
         .where(eq(events.id, input.eventId))
         .returning(),

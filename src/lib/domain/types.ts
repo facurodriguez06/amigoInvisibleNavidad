@@ -27,6 +27,7 @@ export interface EventRecord {
   currentStepIndex: number;
   revealPhase: RevealPhase;
   revealAt: string | null;
+  dareStartedAt: string | null;
   createdAt: string;
   drawnAt: string | null;
 }
@@ -99,6 +100,7 @@ export interface LiveRoomSnapshot {
     currentStepIndex: number;
     revealPhase: RevealPhase;
     revealAt: string | null;
+    dareStartedAt: string | null;
     totalParticipants: number;
     confirmedCount: number;
   };
@@ -123,6 +125,8 @@ export type RevealAction =
   | "START"
   | "REVEAL_CURRENT"
   | "REROLL_DARE"
+  | "START_DARE_MEDIA"
+  | "STOP_DARE_MEDIA"
   | "NEXT"
   | "PREVIOUS"
   | "FINISH"

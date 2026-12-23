@@ -37,6 +37,7 @@ export interface UpdateRevealStateInput {
   currentStepIndex: number;
   revealPhase: RevealPhase;
   revealAt: Date | null;
+  dareStartedAt?: Date | null;
   markRevealedOrder?: number;
 }
 

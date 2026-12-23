@@ -79,6 +79,7 @@ export function LiveRevealRoom({
   const [actionError, setActionError] = useState<string | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [tvModalOpen, setTvModalOpen] = useState(false);
+  const [tvAudioUnlocked, setTvAudioUnlocked] = useState(false);
   const [castError, setCastError] = useState<string | null>(null);
   const [tvLinkCopied, setTvLinkCopied] = useState(false);
   const [pinInput, setPinInput] = useState("");
@@ -339,6 +340,9 @@ export function LiveRevealRoom({
   }
 
   function handleToggleFullscreen() {
+    if (tvMode) {
+      setTvAudioUnlocked(true);
+    }
     if (!document.fullscreenElement) {
       void document.documentElement.requestFullscreen?.();
     } else {
@@ -536,7 +540,11 @@ export function LiveRevealRoom({
 
       {/* Top Bar */}
       <header className="relative z-20 border-b border-gold-500/40 bg-pine-950/95">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div
+          className={`mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 ${
+            tvMode ? "max-w-[96vw]" : "max-w-6xl"
+          }`}
+        >
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href={
@@ -574,6 +582,25 @@ export function LiveRevealRoom({
           <div className="flex flex-wrap items-center gap-2">
             {tvMode ? (
               <>
+                <button
+                  type="button"
+                  onClick={() => setTvAudioUnlocked((prev) => !prev)}
+                  title="Permitir que el audio de los videos se escuche directo en la TV"
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
+                    tvAudioUnlocked
+                      ? "border-gold-300 bg-gold-500 text-pine-950"
+                      : "border-crimson-500 bg-crimson-600 text-cream-50 hover:bg-crimson-500"
+                  }`}
+                >
+                  <UiIcon
+                    name={tvAudioUnlocked ? "volumeOn" : "volumeOff"}
+                    className="h-3.5 w-3.5"
+                  />
+                  <span>
+                    {tvAudioUnlocked ? "Audio TV activo" : "Activar audio en TV"}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowQrPanel((prev) => !prev)}
@@ -695,7 +722,11 @@ export function LiveRevealRoom({
       )}
 
       {/* Main Stage */}
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 pt-2 pb-8 sm:px-6 sm:pb-10">
+      <main
+        className={`relative z-10 mx-auto flex w-full flex-1 flex-col items-center justify-center px-4 pt-2 pb-6 sm:px-6 ${
+          tvMode ? "max-w-[96vw] sm:pb-6" : "max-w-6xl sm:pb-10"
+        }`}
+      >
         <div
           className={`grid w-full items-center gap-8 ${
             showQrPanel ? "lg:grid-cols-12" : "grid-cols-1"
@@ -736,7 +767,7 @@ export function LiveRevealRoom({
             {/* LOBBY STATE */}
             {event.status !== "DRAFT" && displayPhase === "LOBBY" && (
               tvMode ? (
-                <div className="animate-editorial-scale mx-auto max-w-5xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
+                <div className="animate-editorial-scale mx-auto max-w-[92vw] rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl xl:max-w-[1520px]">
                   <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-6 sm:px-9 sm:py-7">
                     <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-11 w-11" />
                     <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-11 w-11 -scale-x-100" />
@@ -1014,9 +1045,13 @@ export function LiveRevealRoom({
                     }
                     isOrganizer={effectiveOrganizer}
                     tvMode={tvMode}
+                    dareStartedAt={event.dareStartedAt}
+                    tvAudioUnlocked={tvAudioUnlocked}
                     busy={busyAction}
                     onRevealClick={() => void sendRevealAction("REVEAL_CURRENT")}
                     onRerollDare={() => void sendRevealAction("REROLL_DARE")}
+                    onStartTvMedia={() => void sendRevealAction("START_DARE_MEDIA")}
+                    onStopTvMedia={() => void sendRevealAction("STOP_DARE_MEDIA")}
                   />
 
                   {/* Rounded Progress Indicator Pills */}
@@ -1217,7 +1252,11 @@ export function LiveRevealRoom({
 
       {/* Bottom Dock: Organizer Controls OR TV Revealed Strip OR Guest Sync Indicator */}
       <footer className="relative z-20 border-t border-gold-500/40 bg-pine-950">
-        <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+        <div
+          className={`mx-auto px-4 py-4 sm:px-6 ${
+            tvMode ? "max-w-[96vw]" : "max-w-6xl"
+          }`}
+        >
           {effectiveOrganizer && event.status !== "DRAFT" ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">

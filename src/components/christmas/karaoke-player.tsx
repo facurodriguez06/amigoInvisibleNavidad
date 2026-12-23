@@ -302,12 +302,24 @@ export function KaraokeDarePlayer({ song }: { song: KaraokeSong }) {
 }
 
 /** Simple optional countdown timer for non-karaoke timed dares (e.g. 10s, 15s, 20s) */
-export function TimedDareStopwatch({ seconds }: { seconds: number }) {
+export function TimedDareStopwatch({
+  seconds,
+  syncedStartedAt = null,
+  tvMode = false,
+}: {
+  seconds: number;
+  syncedStartedAt?: string | null;
+  tvMode?: boolean;
+}) {
   const [running, setRunning] = useState(false);
   const [remaining, setRemaining] = useState(seconds);
+  const [syncedRemaining, setSyncedRemaining] = useState<number | null>(null);
 
+  const isSynced = Boolean(syncedStartedAt);
+
+  // Local manual timer (when host clicks "Iniciar reloj" on their own screen)
   useEffect(() => {
-    if (!running) return;
+    if (isSynced || !running) return;
     const id = setInterval(() => {
       setRemaining((prev) => {
         if (prev <= 1) {
@@ -318,50 +330,88 @@ export function TimedDareStopwatch({ seconds }: { seconds: number }) {
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [running]);
+  }, [isSynced, running]);
 
-  const done = remaining === 0;
+  // Remote synchronized timer driven by host's dareStartedAt timestamp
+  useEffect(() => {
+    if (!syncedStartedAt) return;
+    const startMs = new Date(syncedStartedAt).getTime();
+    if (Number.isNaN(startMs)) return;
+
+    const tick = () => {
+      const elapsedSec = (Date.now() - startMs) / 1000;
+      const left = Math.max(0, Math.ceil(seconds - elapsedSec));
+      setSyncedRemaining(left);
+    };
+
+    const immediate = setTimeout(tick, 0);
+    const id = setInterval(tick, 200);
+    return () => {
+      clearTimeout(immediate);
+      clearInterval(id);
+    };
+  }, [syncedStartedAt, seconds]);
+
+  const effectiveRemaining = isSynced
+    ? (syncedRemaining ?? seconds)
+    : remaining;
+  const effectiveRunning = isSynced ? effectiveRemaining > 0 : running;
+  const done = effectiveRemaining === 0;
 
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/50 bg-pine-900 px-4 py-3 text-cream-50">
-      <div className="flex items-center gap-2.5">
+    <div
+      className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/50 bg-pine-900 text-cream-50 ${
+        tvMode ? "px-5 py-3.5" : "px-4 py-3"
+      }`}
+    >
+      <div className="flex items-center gap-3">
         <span
-          className={`flex h-9 w-9 items-center justify-center rounded-full font-display text-sm font-extrabold tabular-nums ${
+          className={`flex items-center justify-center rounded-full font-display font-extrabold tabular-nums ${
+            tvMode ? "h-12 w-12 text-lg" : "h-9 w-9 text-sm"
+          } ${
             done
               ? "bg-gold-500 text-pine-950"
-              : running
+              : effectiveRunning
                 ? "bg-crimson-600 text-cream-50"
                 : "border border-gold-500/60 bg-pine-950 text-gold-300"
           }`}
         >
-          {remaining}s
+          {effectiveRemaining}s
         </span>
-        <span className="text-xs font-bold tracking-wider text-cream-100 uppercase">
+        <span
+          className={`font-bold tracking-wider text-cream-100 uppercase ${
+            tvMode ? "text-sm sm:text-base" : "text-xs"
+          }`}
+        >
           {done
             ? "¡Tiempo cumplido!"
-            : running
-              ? "Cronómetro en marcha..."
+            : effectiveRunning
+              ? isSynced
+                ? "Cronómetro en vivo..."
+                : "Cronómetro en marcha..."
               : `Reto cronometrado · ${seconds} segundos`}
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (done) {
-              setRemaining(seconds);
-              setRunning(true);
-            } else {
-              setRunning((v) => !v);
-            }
-          }}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500 bg-pine-950 px-3.5 py-1.5 text-[11px] font-extrabold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-800"
-        >
-          <UiIcon name={running ? "pause" : "play"} className="h-3 w-3" />
-          <span>{running ? "Pausar" : done ? "Reiniciar" : "Iniciar reloj"}</span>
-        </button>
-      </div>
+      {!tvMode && !isSynced && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (done) {
+                setRemaining(seconds);
+                setRunning(true);
+              } else {
+                setRunning((v) => !v);
+              }
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500 bg-pine-950 px-3.5 py-1.5 text-[11px] font-extrabold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-800"
+          >
+            <UiIcon name={running ? "pause" : "play"} className="h-3 w-3" />
+            <span>{running ? "Pausar" : done ? "Reiniciar" : "Iniciar reloj"}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

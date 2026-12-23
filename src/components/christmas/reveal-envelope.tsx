@@ -38,9 +38,13 @@ interface RevealEnvelopeProps {
   countdownSecondsLeft: number | null;
   isOrganizer?: boolean;
   tvMode?: boolean;
+  dareStartedAt?: string | null;
+  tvAudioUnlocked?: boolean;
   busy?: boolean;
   onRevealClick?: () => void;
   onRerollDare?: () => void;
+  onStartTvMedia?: () => void;
+  onStopTvMedia?: () => void;
 }
 
 const COUNTDOWN_TOTAL_SECONDS = 2.0;
@@ -144,9 +148,13 @@ export function RevealEnvelope({
   countdownSecondsLeft,
   isOrganizer = false,
   tvMode = false,
+  dareStartedAt = null,
+  tvAudioUnlocked = false,
   busy = false,
   onRevealClick,
   onRerollDare,
+  onStartTvMedia,
+  onStopTvMedia,
 }: RevealEnvelopeProps) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
@@ -325,39 +333,39 @@ export function RevealEnvelope({
         ? null
         : extractDareDurationSeconds(dare.text);
 
-    // Dedicated 16:9 widescreen TV layout so turn + dare + YouTube video fit on a single screen with zero scroll
+    // Dedicated 16:9 widescreen TV layout so turn + dare + YouTube video fit big on a living-room TV with zero scroll
     if (tvMode && (videoChallenge || karaokeSong)) {
       return (
         <div
           key={`dare-stage-tv-${stepNumber}`}
-          className="animate-editorial-scale relative mx-auto w-full max-w-5xl"
+          className="animate-editorial-scale relative mx-auto w-full max-w-[94vw] xl:max-w-[1680px]"
         >
           <article className="overflow-hidden rounded-3xl border-2 border-gold-500 bg-cream-50 text-ink-900 shadow-2xl">
             <AirmailStripeBar />
 
-            <div className="grid grid-cols-1 items-center gap-5 px-6 py-5 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-center gap-6 px-6 py-5 sm:px-8 sm:py-6 lg:grid-cols-12">
               {/* Left Column: Turn + Receiver + Challenge */}
-              <div className="text-left lg:col-span-5">
+              <div className="text-left lg:col-span-5 xl:col-span-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/80 bg-cream-100 px-3 py-1">
-                    <span className="h-2 w-2 rounded-full bg-crimson-600" />
-                    <span className="text-[11px] font-extrabold tracking-wider text-pine-900 uppercase">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/80 bg-cream-100 px-3.5 py-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-crimson-600" />
+                    <span className="text-xs font-extrabold tracking-wider text-pine-900 uppercase">
                       Sobre {stepNumber} de {totalSteps}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-crimson-600 px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-cream-50 uppercase">
-                    <ChristmasStar className="h-2.5 w-2.5 text-gold-300" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-crimson-600 px-3 py-1 text-[11px] font-extrabold tracking-wider text-cream-50 uppercase">
+                    <ChristmasStar className="h-3 w-3 text-gold-300" />
                     <span>{DARE_CATEGORY_LABELS[dare.category]}</span>
                   </span>
                 </div>
 
-                <p className="mt-3 text-xs font-bold tracking-wide text-crimson-600 sm:text-sm">
+                <p className="mt-4 text-sm font-bold tracking-wide text-crimson-600 xl:text-base">
                   Es el turno de saber quién es el amigo invisible de
                 </p>
-                <h2 className="animate-curtain-reveal mt-0.5 pb-1 font-display text-4xl leading-[1.08] font-extrabold tracking-tight text-pine-900 sm:text-5xl">
+                <h2 className="animate-curtain-reveal mt-1 pb-1 font-display text-5xl leading-[1.06] font-extrabold tracking-tight text-pine-900 xl:text-6xl">
                   {receiverName}
                 </h2>
-                <p className="mt-1 text-xs font-medium text-ink-600 sm:text-sm">
+                <p className="mt-1.5 text-sm font-medium text-ink-600 xl:text-base">
                   Para abrir el sobre,{" "}
                   <strong className="font-bold text-pine-900">
                     {receiverName}
@@ -365,33 +373,38 @@ export function RevealEnvelope({
                   debe cumplir:
                 </p>
 
-                <div className="mt-3 rounded-2xl border-2 border-gold-500 bg-pine-950 p-4 text-cream-50 shadow-md">
+                <div className="mt-4 rounded-2xl border-2 border-gold-500 bg-pine-950 p-5 text-cream-50 shadow-md">
                   <div className="flex items-center gap-2">
-                    <HolidayBells className="h-5 w-5 shrink-0" />
-                    <span className="text-[10px] font-extrabold tracking-[0.16em] text-gold-300 uppercase">
+                    <HolidayBells className="h-6 w-6 shrink-0" />
+                    <span className="text-xs font-extrabold tracking-[0.16em] text-gold-300 uppercase">
                       Reto en vivo
                     </span>
                   </div>
-                  <p className="mt-2 font-display text-lg leading-snug font-bold text-cream-50 sm:text-xl">
+                  <p className="mt-2.5 font-display text-xl leading-snug font-bold text-cream-50 xl:text-2xl">
                     “{dare.text}”
                   </p>
                 </div>
 
-                <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-pine-800/20 bg-pine-100 px-4 py-2 text-xs font-bold text-pine-900">
+                <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-pine-800/20 bg-pine-100 px-4 py-2 text-xs font-bold text-pine-900 xl:text-sm">
                   <ChristmasStar className="h-3.5 w-3.5 text-crimson-600 animate-star-twinkle" />
                   <span>
-                    Cuando cumpla el reto, el anfitrión revelará el sobre
+                    {dareStartedAt
+                      ? "¡Video y reloj en marcha! Cumple el reto"
+                      : "Cuando cumpla el reto, el anfitrión revelará el sobre"}
                   </span>
                 </div>
               </div>
 
-              {/* Right Column: Embedded YouTube Video / Karaoke Player */}
-              <div className="lg:col-span-7">
+              {/* Right Column: Large Embedded YouTube Video / Karaoke Player */}
+              <div className="lg:col-span-7 xl:col-span-8">
                 {videoChallenge && (
                   <DareVideoPlayer
                     key={videoChallenge.id}
                     challenge={videoChallenge}
                     compact
+                    tvMode
+                    dareStartedAt={dareStartedAt}
+                    tvAudioUnlocked={tvAudioUnlocked}
                   />
                 )}
                 {karaokeSong && (
@@ -409,7 +422,9 @@ export function RevealEnvelope({
     return (
       <div
         key={`dare-stage-${stepNumber}`}
-        className="animate-editorial-scale relative mx-auto w-full max-w-3xl"
+        className={`animate-editorial-scale relative mx-auto w-full ${
+          tvMode ? "max-w-5xl" : "max-w-3xl"
+        }`}
       >
         <article className="overflow-hidden rounded-3xl border-2 border-gold-500 bg-cream-50 text-ink-900 shadow-2xl">
           <AirmailStripeBar />
@@ -485,6 +500,13 @@ export function RevealEnvelope({
                   <DareVideoPlayer
                     key={videoChallenge.id}
                     challenge={videoChallenge}
+                    tvMode={tvMode}
+                    dareStartedAt={dareStartedAt}
+                    tvAudioUnlocked={tvAudioUnlocked}
+                    isOrganizer={isOrganizer}
+                    busy={busy}
+                    onStartTvMedia={onStartTvMedia}
+                    onStopTvMedia={onStopTvMedia}
                   />
                 )}
 
@@ -493,10 +515,39 @@ export function RevealEnvelope({
                 )}
 
                 {timedSeconds !== null && (
-                  <TimedDareStopwatch
-                    key={dare.text}
-                    seconds={timedSeconds}
-                  />
+                  <>
+                    {isOrganizer && !tvMode && onStartTvMedia && onStopTvMedia && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {dareStartedAt ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={onStopTvMedia}
+                            className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-500 bg-pine-900 px-4 py-2 text-xs font-extrabold tracking-wider text-gold-300 uppercase hover:bg-pine-800 disabled:opacity-50"
+                          >
+                            <UiIcon name="pause" className="h-3.5 w-3.5" />
+                            <span>Detener reloj en TV</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={onStartTvMedia}
+                            className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-300 bg-gold-500 px-5 py-2 text-xs font-extrabold tracking-wider text-pine-950 uppercase hover:bg-gold-300 disabled:opacity-50"
+                          >
+                            <UiIcon name="play" className="h-3.5 w-3.5" />
+                            <span>Iniciar reloj en TV</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <TimedDareStopwatch
+                      key={`${dare.text}-${dareStartedAt ?? "idle"}`}
+                      seconds={timedSeconds}
+                      syncedStartedAt={dareStartedAt}
+                      tvMode={tvMode}
+                    />
+                  </>
                 )}
               </div>
             </div>

@@ -13,6 +13,8 @@ const revealActionSchema = z.object({
     "START",
     "REVEAL_CURRENT",
     "REROLL_DARE",
+    "START_DARE_MEDIA",
+    "STOP_DARE_MEDIA",
     "NEXT",
     "PREVIOUS",
     "FINISH",
@@ -95,8 +97,16 @@ export async function POST(
       const updatedAssignments = await repo.listAssignmentsWithParticipants(
         event.id
       );
+      const resetEvent = await repo.updateRevealState({
+        eventId: event.id,
+        status: event.status,
+        currentStepIndex: event.currentStepIndex,
+        revealPhase: event.revealPhase,
+        revealAt: event.revealAt ? new Date(event.revealAt) : null,
+        dareStartedAt: null,
+      });
       const snapshot = buildLiveRoomSnapshot({
-        event,
+        event: resetEvent,
         participants,
         assignments: updatedAssignments,
         isOrganizer: true,
@@ -110,11 +120,22 @@ export async function POST(
     let nextIndex = event.currentStepIndex;
     let nextPhase = event.revealPhase;
     let nextRevealAt: Date | null = null;
+    let nextDareStartedAt: Date | null = null;
     let markRevealedOrder: number | undefined;
 
     let activeAssignments = assignments;
 
     switch (action) {
+      case "START_DARE_MEDIA": {
+        nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
+        nextDareStartedAt = new Date();
+        break;
+      }
+      case "STOP_DARE_MEDIA": {
+        nextRevealAt = event.revealAt ? new Date(event.revealAt) : null;
+        nextDareStartedAt = null;
+        break;
+      }
       case "START": {
         nextStatus = "REVEALING";
         nextIndex = 0;
@@ -198,6 +219,7 @@ export async function POST(
       currentStepIndex: nextIndex,
       revealPhase: nextPhase,
       revealAt: nextRevealAt,
+      dareStartedAt: nextDareStartedAt,
       markRevealedOrder,
     });
 

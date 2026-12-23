@@ -112,6 +112,7 @@ export function buildLiveRoomSnapshot(params: {
       currentStepIndex: event.currentStepIndex,
       revealPhase: effectivePhase,
       revealAt: event.revealAt,
+      dareStartedAt: event.dareStartedAt ?? null,
       totalParticipants: participants.length,
       confirmedCount,
     },

@@ -32,6 +32,7 @@ export const events = pgTable(
     currentStepIndex: integer("current_step_index").notNull().default(-1),
     revealPhase: text("reveal_phase").notNull().default("LOBBY"),
     revealAt: timestamp("reveal_at", { withTimezone: true }),
+    dareStartedAt: timestamp("dare_started_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
