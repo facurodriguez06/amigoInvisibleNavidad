@@ -37,6 +37,7 @@ interface RevealEnvelopeProps {
   phase: "MYSTERY" | "COUNTDOWN" | "REVEALED";
   countdownSecondsLeft: number | null;
   isOrganizer?: boolean;
+  tvMode?: boolean;
   busy?: boolean;
   onRevealClick?: () => void;
   onRerollDare?: () => void;
@@ -142,6 +143,7 @@ export function RevealEnvelope({
   phase,
   countdownSecondsLeft,
   isOrganizer = false,
+  tvMode = false,
   busy = false,
   onRevealClick,
   onRerollDare,
@@ -322,6 +324,87 @@ export function RevealEnvelope({
       videoChallenge || karaokeSong
         ? null
         : extractDareDurationSeconds(dare.text);
+
+    // Dedicated 16:9 widescreen TV layout so turn + dare + YouTube video fit on a single screen with zero scroll
+    if (tvMode && (videoChallenge || karaokeSong)) {
+      return (
+        <div
+          key={`dare-stage-tv-${stepNumber}`}
+          className="animate-editorial-scale relative mx-auto w-full max-w-5xl"
+        >
+          <article className="overflow-hidden rounded-3xl border-2 border-gold-500 bg-cream-50 text-ink-900 shadow-2xl">
+            <AirmailStripeBar />
+
+            <div className="grid grid-cols-1 items-center gap-5 px-6 py-5 lg:grid-cols-12">
+              {/* Left Column: Turn + Receiver + Challenge */}
+              <div className="text-left lg:col-span-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/80 bg-cream-100 px-3 py-1">
+                    <span className="h-2 w-2 rounded-full bg-crimson-600" />
+                    <span className="text-[11px] font-extrabold tracking-wider text-pine-900 uppercase">
+                      Sobre {stepNumber} de {totalSteps}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-crimson-600 px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-cream-50 uppercase">
+                    <ChristmasStar className="h-2.5 w-2.5 text-gold-300" />
+                    <span>{DARE_CATEGORY_LABELS[dare.category]}</span>
+                  </span>
+                </div>
+
+                <p className="mt-3 text-xs font-bold tracking-wide text-crimson-600 sm:text-sm">
+                  Es el turno de saber quién es el amigo invisible de
+                </p>
+                <h2 className="animate-curtain-reveal mt-0.5 pb-1 font-display text-4xl leading-[1.08] font-extrabold tracking-tight text-pine-900 sm:text-5xl">
+                  {receiverName}
+                </h2>
+                <p className="mt-1 text-xs font-medium text-ink-600 sm:text-sm">
+                  Para abrir el sobre,{" "}
+                  <strong className="font-bold text-pine-900">
+                    {receiverName}
+                  </strong>{" "}
+                  debe cumplir:
+                </p>
+
+                <div className="mt-3 rounded-2xl border-2 border-gold-500 bg-pine-950 p-4 text-cream-50 shadow-md">
+                  <div className="flex items-center gap-2">
+                    <HolidayBells className="h-5 w-5 shrink-0" />
+                    <span className="text-[10px] font-extrabold tracking-[0.16em] text-gold-300 uppercase">
+                      Reto en vivo
+                    </span>
+                  </div>
+                  <p className="mt-2 font-display text-lg leading-snug font-bold text-cream-50 sm:text-xl">
+                    “{dare.text}”
+                  </p>
+                </div>
+
+                <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-pine-800/20 bg-pine-100 px-4 py-2 text-xs font-bold text-pine-900">
+                  <ChristmasStar className="h-3.5 w-3.5 text-crimson-600 animate-star-twinkle" />
+                  <span>
+                    Cuando cumpla el reto, el anfitrión revelará el sobre
+                  </span>
+                </div>
+              </div>
+
+              {/* Right Column: Embedded YouTube Video / Karaoke Player */}
+              <div className="lg:col-span-7">
+                {videoChallenge && (
+                  <DareVideoPlayer
+                    key={videoChallenge.id}
+                    challenge={videoChallenge}
+                    compact
+                  />
+                )}
+                {karaokeSong && (
+                  <KaraokeDarePlayer key={karaokeSong.id} song={karaokeSong} />
+                )}
+              </div>
+            </div>
+
+            <AirmailStripeBar />
+          </article>
+        </div>
+      );
+    }
 
     return (
       <div

@@ -736,14 +736,20 @@ export function LiveRevealRoom({
             {/* LOBBY STATE */}
             {event.status !== "DRAFT" && displayPhase === "LOBBY" && (
               <div className="animate-editorial-scale mx-auto max-w-2xl rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-center text-ink-900 shadow-2xl">
-                <div className="relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 py-9 sm:px-12 sm:py-11">
+                <div
+                  className={`relative rounded-[1.5rem] border border-gold-500/80 bg-cream-50 px-6 sm:px-10 ${
+                    tvMode ? "py-5 sm:py-6" : "py-9 sm:py-11"
+                  }`}
+                >
                   <PineCornerOrnament className="pointer-events-none absolute top-3 left-3 h-12 w-12" />
                   <PineCornerOrnament className="pointer-events-none absolute top-3 right-3 h-12 w-12 -scale-x-100" />
                   <PineCornerOrnament className="pointer-events-none absolute bottom-3 left-3 h-12 w-12 -scale-y-100" />
                   <PineCornerOrnament className="pointer-events-none absolute bottom-3 right-3 h-12 w-12 -scale-x-100 -scale-y-100" />
 
                   <div className="inline-block">
-                    <InteractiveGiftBox className="mx-auto h-22 w-22" />
+                    <InteractiveGiftBox
+                      className={`mx-auto ${tvMode ? "h-16 w-16" : "h-22 w-22"}`}
+                    />
                   </div>
 
                   <p className="animate-editorial-up delay-75 mt-3 text-xs font-bold tracking-[0.22em] text-crimson-600 uppercase">
@@ -895,6 +901,7 @@ export function LiveRevealRoom({
                       displayPhase === "COUNTDOWN" ? countdownSecondsLeft : null
                     }
                     isOrganizer={effectiveOrganizer}
+                    tvMode={tvMode}
                     busy={busyAction}
                     onRevealClick={() => void sendRevealAction("REVEAL_CURRENT")}
                     onRerollDare={() => void sendRevealAction("REROLL_DARE")}
@@ -902,7 +909,9 @@ export function LiveRevealRoom({
 
                   {/* Rounded Progress Indicator Pills */}
                   <div
-                    className="mt-6 flex flex-wrap items-center justify-center gap-2"
+                    className={`flex flex-wrap items-center justify-center gap-2 ${
+                      tvMode ? "mt-3" : "mt-6"
+                    }`}
                     aria-label="Progreso de sobres"
                   >
                     {Array.from({ length: event.totalParticipants }).map(

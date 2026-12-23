@@ -8,8 +8,10 @@ import { ChristmasStar, UiIcon } from "./ornaments";
 
 export function DareVideoPlayer({
   challenge,
+  compact = false,
 }: {
   challenge: DareVideoChallenge;
+  compact?: boolean;
 }) {
   // Pause ambient holiday music box while a video/karaoke challenge is on screen
   useEffect(() => {
@@ -27,7 +29,11 @@ export function DareVideoPlayer({
         : "Video de referencia";
 
   return (
-    <div className="mt-4 rounded-2xl border-2 border-gold-500/80 bg-pine-900 p-3.5 text-left text-cream-50 shadow-inner sm:p-4">
+    <div
+      className={`rounded-2xl border-2 border-gold-500/80 bg-pine-900 text-left text-cream-50 shadow-inner ${
+        compact ? "mt-0 p-3" : "mt-4 p-3.5 sm:p-4"
+      }`}
+    >
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
@@ -56,13 +62,21 @@ export function DareVideoPlayer({
         </a>
       </div>
 
-      {challenge.tip && (
+      {challenge.tip && !compact && (
         <p className="mt-2 text-xs text-cream-200/85">{challenge.tip}</p>
       )}
 
       {/* Embedded YouTube Player */}
-      <div className="mt-3 overflow-hidden rounded-xl border border-gold-500/50 bg-pine-950">
-        <div className="relative aspect-video w-full">
+      <div
+        className={`overflow-hidden rounded-xl border border-gold-500/50 bg-pine-950 ${
+          compact ? "mt-2" : "mt-3"
+        }`}
+      >
+        <div
+          className={`relative aspect-video w-full ${
+            compact ? "max-h-[42vh]" : ""
+          }`}
+        >
           <iframe
             src={embedUrl}
             title={challenge.title}
