@@ -40,7 +40,17 @@ import type { LiveRoomSnapshot, RevealAction } from "@/lib/domain/types";
 
 const POLL_INTERVAL_MS = 1000;
 
-export function LiveRevealRoom({ code }: { code: string }) {
+type PresentationRequestCtor = new (urls: string[]) => {
+  start(): Promise<unknown>;
+};
+
+export function LiveRevealRoom({
+  code,
+  tvMode = false,
+}: {
+  code: string;
+  tvMode?: boolean;
+}) {
   const [snapshot, setSnapshot] = useState<LiveRoomSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -68,6 +78,9 @@ export function LiveRevealRoom({ code }: { code: string }) {
   const [countdownArrived, setCountdownArrived] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [tvModalOpen, setTvModalOpen] = useState(false);
+  const [castError, setCastError] = useState<string | null>(null);
+  const [tvLinkCopied, setTvLinkCopied] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
@@ -262,7 +275,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
 
   // Keyboard shortcuts for TV / presentation organizer mode
   useEffect(() => {
-    if (!snapshot?.isOrganizer) return;
+    if (tvMode || !snapshot?.isOrganizer) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -305,7 +318,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [snapshot, countdownCompletedForAt, countdownArrived, sendRevealAction]);
+  }, [tvMode, snapshot, countdownCompletedForAt, countdownArrived, sendRevealAction]);
 
   async function handleUnlockOrganizer(e: React.FormEvent) {
     e.preventDefault();
@@ -330,6 +343,59 @@ export function LiveRevealRoom({ code }: { code: string }) {
       void document.documentElement.requestFullscreen?.();
     } else {
       void document.exitFullscreen?.();
+    }
+  }
+
+  function getTvUrl(): string {
+    const safeCode = encodeURIComponent(code.toUpperCase());
+    if (typeof window === "undefined") {
+      return `/sala/${safeCode}/tv`;
+    }
+    return `${window.location.origin}/sala/${safeCode}/tv`;
+  }
+
+  async function handleNativeCast() {
+    setCastError(null);
+    const tvUrl = getTvUrl();
+    const PresentationRequestApi = (
+      window as unknown as { PresentationRequest?: PresentationRequestCtor }
+    ).PresentationRequest;
+
+    if (!PresentationRequestApi) {
+      setCastError(
+        "Este navegador no soporta transmisión inalámbrica directa (Presentation API). Usa la opción de ventana limpia para HDMI / 2da pantalla, o abre este enlace en el navegador de la TV."
+      );
+      return;
+    }
+
+    try {
+      const request = new PresentationRequestApi([tvUrl]);
+      await request.start();
+      setTvModalOpen(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.toLowerCase().includes("cancel") || msg.toLowerCase().includes("abort")) {
+        return;
+      }
+      setCastError(
+        "No encontramos una TV o Chromecast disponible. Puedes abrir la ventana limpia para HDMI / 2da pantalla o copiar el enlace para abrirlo en la TV."
+      );
+    }
+  }
+
+  function handleOpenTvWindow() {
+    setCastError(null);
+    window.open(getTvUrl(), "navidad-tv", "noopener,noreferrer");
+    setTvModalOpen(false);
+  }
+
+  async function handleCopyTvLink() {
+    try {
+      await navigator.clipboard.writeText(getTvUrl());
+      setTvLinkCopied(true);
+      setTimeout(() => setTvLinkCopied(false), 2200);
+    } catch {
+      setCastError("No se pudo copiar automáticamente. Copia la URL desde la barra del navegador.");
     }
   }
 
@@ -377,6 +443,8 @@ export function LiveRevealRoom({ code }: { code: string }) {
     revealedPairs,
     participantStatuses,
   } = snapshot;
+
+  const effectiveOrganizer = tvMode ? false : isOrganizer;
 
   const isCountdownFinishedLocally =
     event.revealPhase === "COUNTDOWN" &&
@@ -472,11 +540,17 @@ export function LiveRevealRoom({ code }: { code: string }) {
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href={
-                isOrganizer
+                effectiveOrganizer
                   ? `/evento/${encodeURIComponent(event.code)}/admin`
                   : "/"
               }
-              title={isOrganizer ? "Volver al panel organizador" : "Inicio"}
+              title={
+                effectiveOrganizer
+                  ? "Volver al panel organizador"
+                  : tvMode
+                    ? "Vista de proyección TV"
+                    : "Inicio"
+              }
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-gold-500/70 bg-pine-900 transition-colors hover:bg-pine-800"
             >
               <ChristmasTreeCrest className="h-6 w-6" />
@@ -490,86 +564,120 @@ export function LiveRevealRoom({ code }: { code: string }) {
                   <span className="animate-live-ring absolute inline-flex h-full w-full rounded-full bg-gold-500" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-gold-500" />
                 </span>
-                <span>En vivo · {event.code}</span>
+                <span>
+                  {tvMode ? `Proyección TV · ${event.code}` : `En vivo · ${event.code}`}
+                </span>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <HolidayMusicPlayer compact />
+            {tvMode ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowQrPanel((prev) => !prev)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
+                    showQrPanel
+                      ? "border-gold-500 bg-gold-500 text-pine-950"
+                      : "border-gold-500/70 bg-pine-900 text-cream-50 hover:bg-pine-800"
+                  }`}
+                >
+                  <UiIcon name="qr" className="h-3.5 w-3.5" />
+                  <span>{showQrPanel ? "Ocultar QR" : "QR"}</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setSoundEnabled((prev) => !prev)}
-              title={
-                soundEnabled
-                  ? "Silenciar efectos de revelación"
-                  : "Activar efectos de revelación"
-              }
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
-                soundEnabled
-                  ? "border-gold-500/80 bg-pine-800 text-gold-300 hover:bg-pine-700"
-                  : "border-cream-50/20 bg-pine-900 text-cream-200/70 hover:bg-pine-800"
-              }`}
-            >
-              <UiIcon
-                name={soundEnabled ? "volumeOn" : "volumeOff"}
-                className="h-3.5 w-3.5"
-              />
-              <span className="hidden md:inline">
-                {soundEnabled ? "Efectos" : "Sin fx"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowPhotosModal(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/80 bg-crimson-600 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-50 uppercase transition-colors hover:bg-crimson-500"
-            >
-              <UiIcon name="camera" className="h-3.5 w-3.5 text-gold-300" />
-              <span>{photoCount > 0 ? `Fotos (${photoCount})` : "Fotos"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowQrPanel((prev) => !prev)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
-                showQrPanel
-                  ? "border-gold-500 bg-gold-500 text-pine-950"
-                  : "border-gold-500/70 bg-pine-900 text-cream-50 hover:bg-pine-800"
-              }`}
-            >
-              <UiIcon name="qr" className="h-3.5 w-3.5" />
-              <span>{showQrPanel ? "Ocultar QR" : "QR"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleToggleFullscreen}
-              title="Pantalla completa para TV"
-              className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/45 bg-pine-900 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-100 uppercase transition-colors hover:bg-pine-800 sm:inline-flex"
-            >
-              <UiIcon name="fullscreen" className="h-3.5 w-3.5" />
-              <span>TV</span>
-            </button>
-
-            {isOrganizer ? (
-              <Link
-                href={`/evento/${encodeURIComponent(event.code)}/admin`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-cream-50/25 bg-pine-800 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-100 uppercase transition-colors hover:bg-pine-700"
-              >
-                <UiIcon name="lock" className="h-3.5 w-3.5 text-gold-300" />
-                <span>Admin</span>
-              </Link>
+                <button
+                  type="button"
+                  onClick={handleToggleFullscreen}
+                  title="Pantalla completa en la TV"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/60 bg-pine-900 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-100 uppercase transition-colors hover:bg-pine-800"
+                >
+                  <UiIcon name="fullscreen" className="h-3.5 w-3.5" />
+                  <span>Pantalla completa</span>
+                </button>
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={() => setPinModalOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cream-50/25 bg-pine-900 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-200 uppercase transition-colors hover:bg-pine-800"
-              >
-                <UiIcon name="lock" className="h-3.5 w-3.5" />
-                <span>Controlar</span>
-              </button>
+              <>
+                <HolidayMusicPlayer compact />
+
+                <button
+                  type="button"
+                  onClick={() => setSoundEnabled((prev) => !prev)}
+                  title={
+                    soundEnabled
+                      ? "Silenciar efectos de revelación"
+                      : "Activar efectos de revelación"
+                  }
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
+                    soundEnabled
+                      ? "border-gold-500/80 bg-pine-800 text-gold-300 hover:bg-pine-700"
+                      : "border-cream-50/20 bg-pine-900 text-cream-200/70 hover:bg-pine-800"
+                  }`}
+                >
+                  <UiIcon
+                    name={soundEnabled ? "volumeOn" : "volumeOff"}
+                    className="h-3.5 w-3.5"
+                  />
+                  <span className="hidden md:inline">
+                    {soundEnabled ? "Efectos" : "Sin fx"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPhotosModal(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/80 bg-crimson-600 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-50 uppercase transition-colors hover:bg-crimson-500"
+                >
+                  <UiIcon name="camera" className="h-3.5 w-3.5 text-gold-300" />
+                  <span>{photoCount > 0 ? `Fotos (${photoCount})` : "Fotos"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowQrPanel((prev) => !prev)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors ${
+                    showQrPanel
+                      ? "border-gold-500 bg-gold-500 text-pine-950"
+                      : "border-gold-500/70 bg-pine-900 text-cream-50 hover:bg-pine-800"
+                  }`}
+                >
+                  <UiIcon name="qr" className="h-3.5 w-3.5" />
+                  <span>{showQrPanel ? "Ocultar QR" : "QR"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCastError(null);
+                    setTvModalOpen(true);
+                  }}
+                  title="Proyectar en TV de forma nativa"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/80 bg-pine-800 px-3.5 py-2 text-[11px] font-bold tracking-wider text-gold-300 uppercase transition-colors hover:bg-pine-700"
+                >
+                  <UiIcon name="screen" className="h-3.5 w-3.5" />
+                  <span>Proyectar TV</span>
+                </button>
+
+                {effectiveOrganizer ? (
+                  <Link
+                    href={`/evento/${encodeURIComponent(event.code)}/admin`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-cream-50/25 bg-pine-800 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-100 uppercase transition-colors hover:bg-pine-700"
+                  >
+                    <UiIcon name="lock" className="h-3.5 w-3.5 text-gold-300" />
+                    <span>Admin</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPinModalOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cream-50/25 bg-pine-900 px-3.5 py-2 text-[11px] font-bold tracking-wider text-cream-200 uppercase transition-colors hover:bg-pine-800"
+                  >
+                    <UiIcon name="lock" className="h-3.5 w-3.5" />
+                    <span>Controlar</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -612,7 +720,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     envíe los correos, esta sala quedará lista para la
                     revelación de Navidad.
                   </p>
-                  {isOrganizer && (
+                  {effectiveOrganizer && (
                     <Link
                       href={`/evento/${encodeURIComponent(event.code)}/admin`}
                       className="btn-letterpress mt-6 inline-flex items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-7 py-3.5 text-xs font-bold tracking-wider text-cream-50 uppercase hover:bg-crimson-500"
@@ -728,7 +836,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     ))}
                   </div>
 
-                  {isOrganizer ? (
+                  {effectiveOrganizer ? (
                     <div className="mt-8 flex flex-col items-center gap-3">
                       <button
                         type="button"
@@ -786,7 +894,7 @@ export function LiveRevealRoom({ code }: { code: string }) {
                     countdownSecondsLeft={
                       displayPhase === "COUNTDOWN" ? countdownSecondsLeft : null
                     }
-                    isOrganizer={isOrganizer}
+                    isOrganizer={effectiveOrganizer}
                     busy={busyAction}
                     onRevealClick={() => void sendRevealAction("REVEAL_CURRENT")}
                     onRerollDare={() => void sendRevealAction("REROLL_DARE")}
@@ -986,10 +1094,10 @@ export function LiveRevealRoom({ code }: { code: string }) {
         </div>
       </div>
 
-      {/* Bottom Dock: Organizer Controls OR Guest Sync Indicator */}
+      {/* Bottom Dock: Organizer Controls OR TV Revealed Strip OR Guest Sync Indicator */}
       <footer className="relative z-20 border-t border-gold-500/40 bg-pine-950">
         <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
-          {isOrganizer && event.status !== "DRAFT" ? (
+          {effectiveOrganizer && event.status !== "DRAFT" ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 {displayPhase !== "LOBBY" && (
@@ -1096,6 +1204,36 @@ export function LiveRevealRoom({ code }: { code: string }) {
                 )}
               </div>
             </div>
+          ) : tvMode &&
+            (displayPhase === "MYSTERY" ||
+              displayPhase === "COUNTDOWN" ||
+              displayPhase === "REVEALED") ? (
+            <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:justify-between">
+              <div className="flex shrink-0 items-center gap-2 text-xs font-extrabold tracking-[0.16em] text-gold-300 uppercase">
+                <ChristmasStar className="h-3.5 w-3.5 text-gold-300" />
+                <span>
+                  Ya revelados ({revealedPairs.length}/{event.totalParticipants})
+                </span>
+              </div>
+              {revealedPairs.length === 0 ? (
+                <p className="text-xs text-cream-200/75">
+                  Esperando la primera revelación desde el panel del anfitrión...
+                </p>
+              ) : (
+                <div className="flex w-full gap-2 overflow-x-auto pb-1 sm:w-auto sm:max-w-[75%] sm:pb-0">
+                  {revealedPairs.map((pair) => (
+                    <span
+                      key={pair.revealOrder}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gold-500/60 bg-pine-900 px-3.5 py-1.5 text-xs font-bold text-cream-50"
+                    >
+                      <span className="text-gold-300">{pair.giverName}</span>
+                      <span className="text-cream-200/60">→</span>
+                      <span className="text-cream-50">{pair.receiverName}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="flex flex-wrap items-center justify-center gap-3 text-center text-xs text-cream-200/85">
               <UiIcon name="phone" className="h-3.5 w-3.5 text-gold-300" />
@@ -1113,10 +1251,109 @@ export function LiveRevealRoom({ code }: { code: string }) {
         <PhotoRecapStudio
           code={event.code}
           eventTitle={event.title}
-          isOrganizer={isOrganizer}
+          isOrganizer={effectiveOrganizer}
           onClose={() => setShowPhotosModal(false)}
           onPhotoCountChange={setPhotoCount}
         />
+      )}
+
+      {/* Native TV Projection / Cast Modal */}
+      {tvModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tv-projection-title"
+          className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-pine-950/85 px-4"
+        >
+          <div className="animate-modal-panel w-full max-w-md rounded-[2rem] border-2 border-gold-500 bg-cream-50 p-3 text-ink-900 shadow-2xl">
+            <div className="rounded-[1.5rem] border border-gold-500/80 px-6 py-7">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-900 px-3 py-0.5 text-[10px] font-extrabold tracking-wider text-gold-300 uppercase">
+                    <UiIcon name="screen" className="h-3 w-3" />
+                    <span>Modo TV · Sincronizado</span>
+                  </span>
+                  <h3
+                    id="tv-projection-title"
+                    className="mt-2 font-display text-2xl font-bold text-pine-900"
+                  >
+                    Proyectar en TV
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTvModalOpen(false)}
+                  aria-label="Cerrar"
+                  className="cursor-pointer rounded-full p-1.5 text-ink-600 hover:bg-cream-200 hover:text-crimson-600"
+                >
+                  <UiIcon name="close" className="h-4 w-4" />
+                </button>
+              </div>
+
+              <p className="mt-2 text-xs leading-relaxed text-ink-600">
+                La vista de TV muestra los sobres y el historial{" "}
+                <strong>Ya revelados</strong> sin botones de control. Tu compu o
+                celular siguen siendo el mando para confirmar cada reto.
+              </p>
+
+              <div className="mt-5 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleNativeCast()}
+                  className="btn-letterpress flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-5 py-3.5 text-xs font-extrabold tracking-wider text-cream-50 uppercase hover:bg-crimson-500"
+                >
+                  <UiIcon name="screen" className="h-4 w-4" />
+                  <span>Transmitir a TV / Chromecast</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenTvWindow}
+                  className="btn-letterpress flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-pine-900 bg-pine-900 px-5 py-3.5 text-xs font-extrabold tracking-wider text-cream-50 uppercase hover:bg-pine-800"
+                >
+                  <UiIcon name="arrowRight" className="h-4 w-4 text-gold-300" />
+                  <span>Ventana limpia para TV (HDMI / 2da pantalla)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleToggleFullscreen();
+                    setTvModalOpen(false);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-gold-500 bg-gold-100 px-5 py-3 text-xs font-bold tracking-wider text-pine-900 uppercase transition-colors hover:bg-gold-200"
+                >
+                  <UiIcon name="fullscreen" className="h-4 w-4" />
+                  <span>Pantalla completa en esta pantalla</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleCopyTvLink()}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-cream-300 bg-cream-100 px-5 py-3 text-xs font-bold tracking-wider text-ink-900 uppercase transition-colors hover:bg-cream-200"
+                >
+                  <UiIcon
+                    name={tvLinkCopied ? "check" : "copy"}
+                    className="h-4 w-4 text-pine-900"
+                  />
+                  <span>
+                    {tvLinkCopied ? "Enlace copiado" : "Copiar enlace de TV"}
+                  </span>
+                </button>
+              </div>
+
+              {castError && (
+                <p className="mt-4 rounded-xl border border-gold-500/70 bg-gold-100/70 px-3.5 py-2.5 text-xs leading-relaxed text-pine-900">
+                  {castError}
+                </p>
+              )}
+
+              <p className="mt-4 text-center font-mono text-[11px] text-ink-600">
+                /sala/{event.code}/tv
+              </p>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Organizer Remote Control PIN Modal */}
