@@ -430,26 +430,31 @@ export async function generateChristmasRecapVideo(params: {
       const localT = rel - slideIdx * PHOTO_SEC;
       const { record, img } = loadedImages[slideIdx];
 
-      const fadeIn = Math.min(1, localT / 0.45);
-      const fadeOut =
-        localT > PHOTO_SEC - 0.45
-          ? Math.max(0, (PHOTO_SEC - localT) / 0.45)
-          : 1;
-      const alpha = fadeIn * fadeOut;
+      const progress = localT / PHOTO_SEC;
+      const fadeIn = slideIdx === 0 ? Math.min(1, localT / 0.3) : 1;
+      const fadeOut = slideIdx === loadedImages.length - 1
+        ? Math.min(1, (PHOTO_SEC - localT) / 0.3)
+        : 1;
 
-      const angle = (slideIdx % 2 === 0 ? -1 : 1) * 0.018;
-      const zoom = 1 + (localT / PHOTO_SEC) * 0.065;
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(W / 2, H / 2);
-      ctx.rotate(angle);
-
-      // Polaroid frame dimensions
-      const cardW = 860;
-      const cardH = 580;
+      const pad = 16;
+      const fit = Math.min(1080 / img.naturalWidth, 510 / img.naturalHeight);
+      const photoW = img.naturalWidth * fit;
+      const photoH = img.naturalHeight * fit;
+      const cardW = Math.max(320, photoW + pad * 2);
+      const cardH = photoH + pad + 76;
       const cardX = -cardW / 2;
       const cardY = -cardH / 2;
+      const footerY = cardY + cardH;
+      const footerLeft = cardX + pad;
+      const counter = `${slideIdx + 1} / ${loadedImages.length}`;
+
+      ctx.save();
+      ctx.globalAlpha = fadeIn * fadeOut;
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate((slideIdx % 2 === 0 ? -1 : 1) * 0.012);
+      // Animate the entire card within the frame so the photo never gets clipped.
+      const scale = 0.97 + 0.03 * (1 - (1 - progress) ** 2);
+      ctx.scale(scale, scale);
 
       // Soft flat shadow offset
       ctx.fillStyle = "rgba(8, 24, 18, 0.45)";
@@ -464,62 +469,26 @@ export async function generateChristmasRecapVideo(params: {
       ctx.strokeStyle = "#DFA938";
       ctx.stroke();
 
-      // Photo aperture
-      const pad = 26;
-      const photoX = cardX + pad;
-      const photoY = cardY + pad;
-      const photoW = cardW - pad * 2;
-      const photoH = cardH - 118;
+      ctx.drawImage(img, -photoW / 2, cardY + pad, photoW, photoH);
 
-      ctx.save();
-      drawRoundedRect(ctx, photoX, photoY, photoW, photoH, 14);
-      ctx.clip();
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#C4253B";
+      ctx.font = "800 18px sans-serif";
+      const counterWidth = ctx.measureText(counter).width;
+      ctx.fillText(counter, cardX + cardW - pad, footerY - 38);
 
-      // Object-cover math + Ken Burns gentle zoom
-      const imgAspect = img.width / img.height;
-      const boxAspect = photoW / photoH;
-      let drawW = photoW;
-      let drawH = photoH;
-      if (imgAspect > boxAspect) {
-        drawH = photoH * zoom;
-        drawW = drawH * imgAspect;
-      } else {
-        drawW = photoW * zoom;
-        drawH = drawW / imgAspect;
-      }
-      ctx.drawImage(
-        img,
-        photoX + (photoW - drawW) / 2,
-        photoY + (photoH - drawH) / 2,
-        drawW,
-        drawH
-      );
-      ctx.restore();
-
-      // Caption footer inside Polaroid
       ctx.textAlign = "left";
       ctx.fillStyle = "#133B2D";
       ctx.font = "800 24px Georgia, serif";
-      const label = record.caption
-        ? `${record.caption}`
-        : `Foto de ${record.authorName}`;
-      ctx.fillText(label, photoX + 4, cardY + cardH - 46, photoW - 180);
+      const label = record.caption || `Foto de ${record.authorName}`;
+      const captionWidth = cardW - pad * 2 - counterWidth - 20;
+      ctx.fillText(label, footerLeft, footerY - (record.caption ? 44 : 38), captionWidth);
 
       if (record.caption) {
         ctx.fillStyle = "#6B5E4C";
         ctx.font = "600 16px sans-serif";
-        ctx.fillText(`Por ${record.authorName}`, photoX + 4, cardY + cardH - 22);
+        ctx.fillText(`Por ${record.authorName}`, footerLeft, footerY - 20, captionWidth);
       }
-
-      // Slide counter pill on bottom-right of Polaroid
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#C4253B";
-      ctx.font = "800 18px sans-serif";
-      ctx.fillText(
-        `${slideIdx + 1} / ${loadedImages.length}`,
-        photoX + photoW - 4,
-        cardY + cardH - 36
-      );
 
       ctx.restore();
       return;
