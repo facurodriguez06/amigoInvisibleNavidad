@@ -46,8 +46,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 function pickSupportedMimeType() {
   const candidates = [
     "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
-    "video/webm;codecs=vp9,opus",
     "video/webm;codecs=vp8,opus",
+    "video/webm;codecs=vp9,opus",
     "video/webm",
     "video/mp4",
   ];
@@ -125,7 +125,7 @@ const SOUNDTRACK_NOTES: readonly [number | null, number | null, number][] = [
 ];
 
 function scheduleSoundtrack(
-  ctx: AudioContext,
+  ctx: BaseAudioContext,
   dest: AudioNode,
   totalSec: number
 ) {
@@ -271,25 +271,39 @@ export async function generateChristmasRecapVideo(params: {
     phase: i * 2.4,
   }));
 
-  // Set up Web Audio Christmas soundtrack captured into MediaStream
+  // Render the existing arrangement ahead of time so the live audio graph
+  // only plays a single buffer while the browser draws and encodes video.
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
       .webkitAudioContext;
+  const OfflineAudioCtx =
+    window.OfflineAudioContext ||
+    (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
+      .webkitOfflineAudioContext;
+  const sampleRate = 32_000;
+  const offlineAudio = AudioCtx && OfflineAudioCtx
+    ? new OfflineAudioCtx(1, Math.ceil(totalSec * sampleRate), sampleRate)
+    : null;
+  if (offlineAudio) {
+    scheduleSoundtrack(offlineAudio, offlineAudio.destination, totalSec);
+  }
+  const soundtrack = await offlineAudio?.startRendering();
   const audioCtx = AudioCtx ? new AudioCtx() : null;
-  const audioDest = audioCtx ? audioCtx.createMediaStreamDestination() : null;
-
-  if (audioCtx && audioDest) {
-    if (audioCtx.state === "suspended") {
-      await audioCtx.resume();
-    }
-    scheduleSoundtrack(audioCtx, audioDest, totalSec);
+  const audioDest = audioCtx?.createMediaStreamDestination();
+  const audioSource = soundtrack && audioCtx && audioDest
+    ? audioCtx.createBufferSource()
+    : null;
+  if (audioSource && soundtrack && audioDest) {
+    audioSource.buffer = soundtrack;
+    audioSource.connect(audioDest);
   }
 
-  const videoStream = canvas.captureStream(30);
+  const fps = 30;
+  const videoStream = canvas.captureStream(fps);
   const combinedTracks = [
     ...videoStream.getVideoTracks(),
-    ...(audioDest ? audioDest.stream.getAudioTracks() : []),
+    ...(audioDest?.stream.getAudioTracks() ?? []),
   ];
   const combinedStream = new MediaStream(combinedTracks);
 
@@ -493,12 +507,20 @@ export async function generateChristmasRecapVideo(params: {
   let blob: Blob;
 
   try {
+    if (audioCtx?.state === "suspended") await audioCtx.resume();
     if (document.hidden) throw interrupted();
 
     // Let the browser finalize a single file with its duration and seek metadata.
     recorder.start();
+    if (audioSource) {
+      audioSource.start();
+    } else if (audioCtx && audioDest) {
+      scheduleSoundtrack(audioCtx, audioDest, totalSec);
+    }
     const startPerf = performance.now();
     let previousFrame = startPerf;
+    let lastFrameIndex = -1;
+    let lastProgress = -1;
     const renderingFinished = new Promise<void>((resolve, reject) => {
       handleVisibilityChange = () => {
         if (document.hidden) reject(interrupted());
@@ -513,8 +535,16 @@ export async function generateChristmasRecapVideo(params: {
           previousFrame = now;
 
           const elapsedSec = (now - startPerf) / 1000;
-          renderFrame(Math.min(elapsedSec, totalSec - 0.01));
-          onProgress?.(Math.min(99, Math.round((elapsedSec / totalSec) * 100)));
+          const frameIndex = Math.floor(elapsedSec * fps);
+          if (frameIndex !== lastFrameIndex || elapsedSec >= totalSec) {
+            renderFrame(Math.min(elapsedSec, totalSec - 0.01));
+            lastFrameIndex = frameIndex;
+          }
+          const progress = Math.min(99, Math.round((elapsedSec / totalSec) * 100));
+          if (progress !== lastProgress) {
+            onProgress?.(progress);
+            lastProgress = progress;
+          }
 
           if (elapsedSec >= totalSec) {
             resolve();
