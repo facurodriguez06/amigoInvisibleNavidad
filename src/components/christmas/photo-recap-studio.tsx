@@ -116,12 +116,12 @@ export function PhotoRecapStudio({
           ? "¡Foto guardada en el álbum!"
           : `¡${uploadedCount} fotos guardadas en el álbum!`
       );
-      await fetchPhotos();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error al subir las fotos."
       );
     } finally {
+      if (uploadedCount > 0) await fetchPhotos().catch(() => {});
       setUploading(false);
       if (cameraInputRef.current) cameraInputRef.current.value = "";
       if (galleryInputRef.current) galleryInputRef.current.value = "";
@@ -319,8 +319,7 @@ export function PhotoRecapStudio({
                     {photos.length}{" "}
                     {photos.length === 1 ? "foto" : "fotos"}
                   </strong>{" "}
-                  del álbum con música navideña, nieve y cierre «¡Feliz Navidad{" "}
-                  {currentYear}!».
+                  del álbum en un video con música navideña.
                 </p>
               </div>
 

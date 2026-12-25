@@ -181,49 +181,25 @@ function scheduleSoundtrack(
   }
 }
 
-function drawFourPointStar(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  outerR: number,
-  innerR: number,
-  color: string
-) {
-  ctx.save();
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4 - Math.PI / 2;
-    const r = i % 2 === 0 ? outerR : innerR;
-    const x = cx + Math.cos(angle) * r;
-    const y = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+function fitPhoto(img: HTMLImageElement, maxWidth: number, maxHeight: number) {
+  const scale = Math.min(maxWidth / img.naturalWidth, maxHeight / img.naturalHeight);
+  return { width: img.naturalWidth * scale, height: img.naturalHeight * scale };
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
+function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
 }
 
 export interface GeneratedRecapVideo {
@@ -277,15 +253,14 @@ export async function generateChristmasRecapVideo(params: {
   const OUTRO_SEC = 3.6;
   const totalSec = INTRO_SEC + loadedImages.length * PHOTO_SEC + OUTRO_SEC;
 
-  // Prepare deterministic flat snowflakes
-  const flakes = Array.from({ length: 56 }, (_, i) => ({
-    x: ((i * 197) % W),
-    y: ((i * 113) % H),
-    r: 2 + (i % 4),
-    speedY: 28 + (i % 5) * 12,
-    drift: (i % 2 === 0 ? 1 : -1) * (8 + (i % 4) * 4),
-    alpha: 0.35 + (i % 4) * 0.14,
-  }));
+  const photosEnd = INTRO_SEC + loadedImages.length * PHOTO_SEC;
+  const backdrops = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+  const previousFrameCanvas = document.createElement("canvas");
+  previousFrameCanvas.width = W;
+  previousFrameCanvas.height = H;
+  const previousCtx = previousFrameCanvas.getContext("2d");
+  let lastScene = -2;
+  let transitionStart = -1;
 
   // Set up Web Audio Christmas soundtrack captured into MediaStream
   const AudioCtx =
@@ -331,212 +306,137 @@ export async function generateChristmasRecapVideo(params: {
     };
   });
 
-  const drawBackdrop = (tSec: number) => {
-    // Deep pine green flat backdrop
-    ctx.fillStyle = "#133B2D";
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle darker pine top & bottom framing bands
-    ctx.fillStyle = "#0C291F";
-    ctx.fillRect(0, 0, W, 22);
-    ctx.fillRect(0, H - 22, W, 22);
-
-    // Double champagne-gold decorative frame
-    ctx.strokeStyle = "#DFA938";
-    ctx.lineWidth = 3;
-    drawRoundedRect(ctx, 28, 28, W - 56, H - 56, 26);
-    ctx.stroke();
-
-    // Falling flat snowflakes
-    for (const f of flakes) {
-      const y = (f.y + tSec * f.speedY) % H;
-      const x = (f.x + Math.sin(tSec * 1.1 + f.y) * f.drift + W) % W;
-      ctx.fillStyle = `rgba(255, 253, 248, ${f.alpha})`;
-      ctx.beginPath();
-      ctx.arc(x, y, f.r, 0, Math.PI * 2);
-      ctx.fill();
+  const drawBackdrop = (img: HTMLImageElement) => {
+    let backdrop = backdrops.get(img);
+    if (!backdrop) {
+      const thumbnail = document.createElement("canvas");
+      thumbnail.width = 160;
+      thumbnail.height = 90;
+      const thumbnailCtx = thumbnail.getContext("2d");
+      if (thumbnailCtx) {
+        const cover = Math.max(192 / img.naturalWidth, 122 / img.naturalHeight);
+        const width = img.naturalWidth * cover;
+        const height = img.naturalHeight * cover;
+        thumbnailCtx.filter = "blur(8px)";
+        thumbnailCtx.drawImage(img, (160 - width) / 2, (90 - height) / 2, width, height);
+        backdrops.set(img, thumbnail);
+        backdrop = thumbnail;
+      }
     }
 
-    // Corner gold stars
-    drawFourPointStar(ctx, 72, 72, 12, 4.5, "#F4D483");
-    drawFourPointStar(ctx, W - 72, 72, 12, 4.5, "#F4D483");
-    drawFourPointStar(ctx, 72, H - 72, 12, 4.5, "#F4D483");
-    drawFourPointStar(ctx, W - 72, H - 72, 12, 4.5, "#F4D483");
+    ctx.fillStyle = "#171613";
+    ctx.fillRect(0, 0, W, H);
+    if (backdrop) ctx.drawImage(backdrop, 0, 0, W, H);
+    const wash = ctx.createLinearGradient(0, 0, W, H);
+    wash.addColorStop(0, "rgba(19, 17, 15, 0.92)");
+    wash.addColorStop(0.55, "rgba(28, 24, 21, 0.68)");
+    wash.addColorStop(1, "rgba(19, 17, 15, 0.91)");
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, W, H);
+  };
+
+  const drawPhoto = (img: HTMLImageElement, x: number, y: number, width: number, height: number) => {
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = "#f3e9d8";
+    ctx.fillRect(x - 3, y - 3, width + 6, height + 6);
+    ctx.restore();
+    ctx.drawImage(img, x, y, width, height);
+  };
+
+  const drawTitle = (img: HTMLImageElement, closing: boolean) => {
+    const { width, height } = fitPhoto(img, 570, 530);
+    drawPhoto(img, 902 - width / 2, H / 2 - height / 2, width, height);
+
+    const x = 72;
+    const title = closing ? "Feliz Navidad" : eventTitle;
+    let fontSize = 66;
+    ctx.font = `italic ${fontSize}px Georgia, serif`;
+    let lines = wrapText(ctx, title, 515);
+    while (lines.length > 4 && fontSize > 34) {
+      fontSize -= 4;
+      ctx.font = `italic ${fontSize}px Georgia, serif`;
+      lines = wrapText(ctx, title, 515);
+    }
+
+    const lineHeight = fontSize * 1.12;
+    const top = H / 2 - (lines.length - 1) * lineHeight / 2;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#f8efe2";
+    lines.forEach((line, index) => ctx.fillText(line, x, top + index * lineHeight, 515));
+
+    ctx.fillStyle = "#dcb890";
+    ctx.font = "600 19px system-ui, sans-serif";
+    ctx.fillText(closing ? eventTitle : `NOCHEBUENA  /  ${year}`, x, top - 72, 510);
+    ctx.fillRect(x, top + (lines.length - 1) * lineHeight + 48, 54, 2);
+  };
+
+  const drawSlide = (index: number, progress: number) => {
+    const { img, record } = loadedImages[index];
+    const portrait = img.naturalWidth < img.naturalHeight;
+    const label = record.caption || record.authorName;
+    const scale = 0.97 + 0.03 * (1 - (1 - progress) ** 2);
+    const { width, height } = fitPhoto(img, portrait ? 630 : 1152, portrait ? 610 : 568);
+    const photoW = width * scale;
+    const photoH = height * scale;
+    const centerX = portrait ? 832 : W / 2;
+    drawPhoto(img, centerX - photoW / 2, (portrait ? 360 : 324) - photoH / 2, photoW, photoH);
+
+    ctx.fillStyle = "#f8efe2";
+    ctx.textAlign = portrait ? "left" : "center";
+    ctx.textBaseline = portrait ? "middle" : "alphabetic";
+    const x = portrait ? 80 : W / 2;
+    ctx.font = portrait ? "italic 46px Georgia, serif" : "italic 30px Georgia, serif";
+    if (portrait) {
+      const lines = wrapText(ctx, label, 390);
+      const y = H / 2 - (lines.length - 1) * 27;
+      lines.forEach((line, index) => ctx.fillText(line, x, y + index * 54, 390));
+      if (record.caption) {
+        ctx.font = "18px system-ui, sans-serif";
+        ctx.fillStyle = "#dcb890";
+        ctx.fillText(record.authorName, x, y + (lines.length - 1) * 54 + 44, 390);
+      }
+    } else {
+      ctx.fillText(label, x, record.caption ? 656 : 672, 1090);
+      if (record.caption) {
+        ctx.font = "17px system-ui, sans-serif";
+        ctx.fillStyle = "#dcb890";
+        ctx.fillText(record.authorName, x, 684, 1090);
+      }
+    }
   };
 
   const renderFrame = (tSec: number) => {
-    drawBackdrop(tSec);
+    const scene = tSec < INTRO_SEC ? -1 : Math.min(
+      loadedImages.length,
+      Math.floor((tSec - INTRO_SEC) / PHOTO_SEC)
+    );
+    if (scene !== lastScene && previousCtx && lastScene !== -2) {
+      previousCtx.drawImage(canvas, 0, 0);
+      transitionStart = tSec;
+    }
+    lastScene = scene;
 
-    if (tSec < INTRO_SEC) {
-      // === INTRO CARD ===
-      const p = Math.min(1, tSec / 0.6);
-      const fadeOut =
-        tSec > INTRO_SEC - 0.45 ? Math.max(0, (INTRO_SEC - tSec) / 0.45) : 1;
-      ctx.save();
-      ctx.globalAlpha = p * fadeOut;
-
-      // Cream editorial plaque
-      drawRoundedRect(ctx, 190, 145, W - 380, H - 290, 32);
-      ctx.fillStyle = "#FFFDF8";
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#DFA938";
-      ctx.stroke();
-
-      // Crimson top pill
-      drawRoundedRect(ctx, W / 2 - 190, 195, 380, 44, 22);
-      ctx.fillStyle = "#C4253B";
-      ctx.fill();
-      ctx.fillStyle = "#FFFDF8";
-      ctx.font = "800 18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`RECUERDO DE NAVIDAD · ${year}`, W / 2, 224);
-
-      // Event title
-      ctx.fillStyle = "#133B2D";
-      ctx.font = "800 62px Georgia, serif";
-      ctx.fillText(eventTitle, W / 2, 345, W - 460);
-
-      // Gold divider + star
-      ctx.fillStyle = "#DFA938";
-      ctx.fillRect(W / 2 - 140, 386, 110, 3);
-      ctx.fillRect(W / 2 + 30, 386, 110, 3);
-      drawFourPointStar(ctx, W / 2, 387, 15, 5.5, "#C4253B");
-
-      ctx.fillStyle = "#4A5A52";
-      ctx.font = "600 26px sans-serif";
-      ctx.fillText("Amigo Invisible · Álbum de la noche", W / 2, 455);
-
-      ctx.fillStyle = "#9F1B2F";
-      ctx.font = "700 20px sans-serif";
-      ctx.fillText(
-        `${loadedImages.length} ${loadedImages.length === 1 ? "momento capturado" : "momentos capturados"}`,
-        W / 2,
-        505
-      );
-
-      ctx.restore();
-      return;
+    const closing = tSec >= photosEnd;
+    const index = Math.max(0, Math.min(scene, loadedImages.length - 1));
+    const { img } = loadedImages[index];
+    drawBackdrop(img);
+    if (scene === -1 || closing) {
+      drawTitle(img, closing);
+    } else {
+      drawSlide(index, (tSec - INTRO_SEC) / PHOTO_SEC - scene);
     }
 
-    const photosEnd = INTRO_SEC + loadedImages.length * PHOTO_SEC;
-    if (tSec < photosEnd) {
-      // === PHOTO POLAROID SLIDES ===
-      const rel = tSec - INTRO_SEC;
-      const slideIdx = Math.min(
-        loadedImages.length - 1,
-        Math.floor(rel / PHOTO_SEC)
-      );
-      const localT = rel - slideIdx * PHOTO_SEC;
-      const { record, img } = loadedImages[slideIdx];
-
-      const progress = localT / PHOTO_SEC;
-      const fadeIn = slideIdx === 0 ? Math.min(1, localT / 0.3) : 1;
-      const fadeOut = slideIdx === loadedImages.length - 1
-        ? Math.min(1, (PHOTO_SEC - localT) / 0.3)
-        : 1;
-
-      const pad = 16;
-      const fit = Math.min(1080 / img.naturalWidth, 510 / img.naturalHeight);
-      const photoW = img.naturalWidth * fit;
-      const photoH = img.naturalHeight * fit;
-      const cardW = Math.max(320, photoW + pad * 2);
-      const cardH = photoH + pad + 76;
-      const cardX = -cardW / 2;
-      const cardY = -cardH / 2;
-      const footerY = cardY + cardH;
-      const footerLeft = cardX + pad;
-      const counter = `${slideIdx + 1} / ${loadedImages.length}`;
-
+    const transition = (tSec - transitionStart) / 0.36;
+    if (transition < 1) {
       ctx.save();
-      ctx.globalAlpha = fadeIn * fadeOut;
-      ctx.translate(W / 2, H / 2);
-      ctx.rotate((slideIdx % 2 === 0 ? -1 : 1) * 0.012);
-      // Animate the entire card within the frame so the photo never gets clipped.
-      const scale = 0.97 + 0.03 * (1 - (1 - progress) ** 2);
-      ctx.scale(scale, scale);
-
-      // Soft flat shadow offset
-      ctx.fillStyle = "rgba(8, 24, 18, 0.45)";
-      drawRoundedRect(ctx, cardX + 10, cardY + 14, cardW, cardH, 24);
-      ctx.fill();
-
-      // Polaroid cream card
-      ctx.fillStyle = "#FFFDF8";
-      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24);
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#DFA938";
-      ctx.stroke();
-
-      ctx.drawImage(img, -photoW / 2, cardY + pad, photoW, photoH);
-
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#C4253B";
-      ctx.font = "800 18px sans-serif";
-      const counterWidth = ctx.measureText(counter).width;
-      ctx.fillText(counter, cardX + cardW - pad, footerY - 38);
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#133B2D";
-      ctx.font = "800 24px Georgia, serif";
-      const label = record.caption || `Foto de ${record.authorName}`;
-      const captionWidth = cardW - pad * 2 - counterWidth - 20;
-      ctx.fillText(label, footerLeft, footerY - (record.caption ? 44 : 38), captionWidth);
-
-      if (record.caption) {
-        ctx.fillStyle = "#6B5E4C";
-        ctx.font = "600 16px sans-serif";
-        ctx.fillText(`Por ${record.authorName}`, footerLeft, footerY - 20, captionWidth);
-      }
-
+      ctx.globalAlpha = 1 - transition;
+      ctx.drawImage(previousFrameCanvas, 0, 0);
       ctx.restore();
-      return;
     }
-
-    // === GRAND FINALE: ¡FELIZ NAVIDAD {YEAR}! ===
-    const outroT = tSec - photosEnd;
-    const p = Math.min(1, outroT / 0.65);
-
-    ctx.save();
-    ctx.globalAlpha = p;
-
-    drawRoundedRect(ctx, 160, 120, W - 320, H - 240, 34);
-    ctx.fillStyle = "#FFFDF8";
-    ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#DFA938";
-    ctx.stroke();
-
-    // Crimson celebration badge
-    drawRoundedRect(ctx, W / 2 - 150, 168, 300, 44, 22);
-    ctx.fillStyle = "#C4253B";
-    ctx.fill();
-    ctx.fillStyle = "#FFFDF8";
-    ctx.font = "800 18px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("AMIGO INVISIBLE", W / 2, 197);
-
-    // Huge ¡Feliz Navidad {year}!
-    ctx.fillStyle = "#133B2D";
-    ctx.font = "800 76px Georgia, serif";
-    ctx.fillText(`¡Feliz Navidad ${year}!`, W / 2, 330, W - 400);
-
-    // Decorative stars & gold line
-    ctx.fillStyle = "#DFA938";
-    ctx.fillRect(W / 2 - 180, 375, 140, 3);
-    ctx.fillRect(W / 2 + 40, 375, 140, 3);
-    drawFourPointStar(ctx, W / 2, 376, 18, 6.5, "#C4253B");
-
-    ctx.fillStyle = "#9F1B2F";
-    ctx.font = "700 34px Georgia, serif";
-    ctx.fillText(eventTitle, W / 2, 445, W - 420);
-
-    ctx.fillStyle = "#4A5A52";
-    ctx.font = "600 22px sans-serif";
-    ctx.fillText("Gracias por compartir otra Nochebuena juntos", W / 2, 505);
-
-    ctx.restore();
   };
 
   const interrupted = () => new Error(
