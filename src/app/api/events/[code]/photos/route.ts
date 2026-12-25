@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getRepository } from "@/lib/db";
 import { normalizeRoomCode } from "@/lib/domain/code";
 
-const MAX_PHOTOS_PER_EVENT = 40;
+const MAX_PHOTOS_PER_EVENT = 100;
 const MAX_DATA_URL_LENGTH = 700_000; // ~500KB binary JPEG/WebP after client compression
 
 const uploadPhotoSchema = z.object({

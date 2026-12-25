@@ -81,7 +81,7 @@ export function PhotoRecapStudio({
     let uploadedCount = 0;
 
     try {
-      const fileArray = Array.from(files).slice(0, 10);
+      const fileArray = Array.from(files);
       for (const file of fileArray) {
         setUploadStatus(
           `Subiendo foto ${uploadedCount + 1} de ${fileArray.length}...`
