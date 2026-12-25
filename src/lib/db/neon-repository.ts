@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import type { DareCategory, DareItem } from "@/lib/domain/dares";
 import type {
@@ -410,6 +410,34 @@ export class NeonSecretSantaRepository implements SecretSantaRepository {
           eq(assignments.revealOrder, revealOrder)
         )
       );
+  }
+
+  async updateAssignmentRevealOrders(
+    eventId: number,
+    orderedAssignmentIds: readonly number[]
+  ): Promise<void> {
+    if (orderedAssignmentIds.length === 0) return;
+    await this.ensureSchema();
+
+    // Offset all reveal_order values first so swaps never collide with assignments_event_order_unique
+    const offsetQuery = this.db
+      .update(assignments)
+      .set({ revealOrder: sql`${assignments.revealOrder} + 100000` })
+      .where(eq(assignments.eventId, eventId));
+
+    const updateQueries = orderedAssignmentIds.map((assignmentId, index) =>
+      this.db
+        .update(assignments)
+        .set({ revealOrder: index })
+        .where(
+          and(
+            eq(assignments.eventId, eventId),
+            eq(assignments.id, assignmentId)
+          )
+        )
+    );
+
+    await this.db.batch([offsetQuery, ...updateQueries]);
   }
 
   async listAssignmentsWithParticipants(

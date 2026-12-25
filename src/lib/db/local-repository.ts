@@ -334,6 +334,26 @@ export class LocalFileSecretSantaRepository implements SecretSantaRepository {
     this.writeStore(store);
   }
 
+  async updateAssignmentRevealOrders(
+    eventId: number,
+    orderedAssignmentIds: readonly number[]
+  ): Promise<void> {
+    if (orderedAssignmentIds.length === 0) return;
+    const store = this.readStore();
+    const orderById = new Map<number, number>();
+    orderedAssignmentIds.forEach((id, index) => {
+      orderById.set(id, index);
+    });
+    for (const assignment of store.assignments) {
+      if (assignment.eventId !== eventId) continue;
+      const nextOrder = orderById.get(assignment.id);
+      if (typeof nextOrder === "number") {
+        assignment.revealOrder = nextOrder;
+      }
+    }
+    this.writeStore(store);
+  }
+
   async listAssignmentsWithParticipants(
     eventId: number
   ): Promise<AssignmentWithParticipants[]> {

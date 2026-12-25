@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickAlternateDare, pickDaresForAssignments } from "../dares";
-import { generateSecretDraw } from "../draw";
+import { cryptoShuffle, generateSecretDraw } from "../draw";
 import { buildLiveRoomSnapshot } from "../live-room";
 import type {
   AssignmentWithParticipants,
@@ -36,6 +36,21 @@ describe("generateSecretDraw", () => {
         expect(pair.giverId).not.toBe(pair.receiverId);
       }
     }
+  });
+
+  it("cryptoShuffle preserves every element and produces varied orders", () => {
+    const input = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const seenOrders = new Set<string>();
+
+    for (let run = 0; run < 20; run++) {
+      const shuffled = cryptoShuffle(input);
+      expect(shuffled).toHaveLength(input.length);
+      expect([...shuffled].sort((a, b) => a - b)).toEqual(input);
+      seenOrders.add(shuffled.join(","));
+    }
+
+    expect(seenOrders.size).toBeGreaterThan(1);
+    expect(input).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 });
 

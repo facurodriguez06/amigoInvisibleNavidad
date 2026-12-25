@@ -4,6 +4,7 @@ import { isOrganizerAuthenticated } from "@/lib/auth/session";
 import { getRepository } from "@/lib/db";
 import { normalizeRoomCode } from "@/lib/domain/code";
 import { pickAlternateDare, pickDaresForAssignments } from "@/lib/domain/dares";
+import { cryptoShuffle } from "@/lib/domain/draw";
 import { buildLiveRoomSnapshot } from "@/lib/domain/live-room";
 import type { DareMediaState } from "@/lib/domain/types";
 
@@ -223,11 +224,19 @@ export async function POST(
         nextIndex = 0;
         nextPhase = "MYSTERY";
         nextRevealAt = null;
+        // Reshuffle reveal order without altering giver/receiver gift assignments
+        if (total > 1) {
+          const shuffledIds = cryptoShuffle(assignments.map((item) => item.id));
+          await repo.updateAssignmentRevealOrders(event.id, shuffledIds);
+          activeAssignments = await repo.listAssignmentsWithParticipants(
+            event.id
+          );
+        }
         // Reshuffle fresh random dares on every start/replay so the same dare never sticks at turn 1
         if (event.daresEnabled && total > 0) {
           const freshDares = pickDaresForAssignments(total, event.customDares);
           await Promise.all(
-            assignments.map((item, idx) =>
+            activeAssignments.map((item, idx) =>
               repo.updateAssignmentDare(event.id, item.revealOrder, freshDares[idx])
             )
           );

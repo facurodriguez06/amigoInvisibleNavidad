@@ -85,6 +85,10 @@ export interface SecretSantaRepository {
     revealOrder: number,
     dare: DareItem
   ): Promise<void>;
+  updateAssignmentRevealOrders(
+    eventId: number,
+    orderedAssignmentIds: readonly number[]
+  ): Promise<void>;
   listAssignmentsWithParticipants(
     eventId: number
   ): Promise<AssignmentWithParticipants[]>;
