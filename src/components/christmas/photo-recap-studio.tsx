@@ -151,11 +151,6 @@ export function PhotoRecapStudio({
     // Pause background music box so only the video's soundtrack plays
     holidayMusicBox.stop();
 
-    if (generatedVideo?.url) {
-      URL.revokeObjectURL(generatedVideo.url);
-      setGeneratedVideo(null);
-    }
-
     try {
       const result = await generateChristmasRecapVideo({
         eventTitle,
@@ -175,19 +170,12 @@ export function PhotoRecapStudio({
     }
   }
 
-  function handleDownloadVideo() {
-    if (!generatedVideo) return;
-    const safeTitle = eventTitle
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    const a = document.createElement("a");
-    a.href = generatedVideo.url;
-    a.download = `feliz-navidad-${currentYear}-${safeTitle || "recuerdo"}.${generatedVideo.extension}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
+  const safeTitle = eventTitle
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
   return (
     <div
@@ -362,14 +350,14 @@ export function PhotoRecapStudio({
                     Video listo ({generatedVideo.durationSec}s · HD con música
                     navideña)
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleDownloadVideo}
+                  <a
+                    href={generatedVideo.url}
+                    download={`feliz-navidad-${currentYear}-${safeTitle || "recuerdo"}.${generatedVideo.extension}`}
                     className="btn-letterpress inline-flex cursor-pointer items-center gap-2 rounded-full border border-crimson-700 bg-crimson-600 px-5 py-2.5 text-xs font-extrabold tracking-wider text-cream-50 uppercase hover:bg-crimson-500"
                   >
                     <UiIcon name="download" className="h-4 w-4" />
                     <span>Descargar video</span>
-                  </button>
+                  </a>
                 </div>
                 <video
                   ref={videoRef}

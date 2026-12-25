@@ -43,24 +43,22 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function pickSupportedMimeType(): { mimeType: string; extension: string } {
+function pickSupportedMimeType() {
   const candidates = [
-    { mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", extension: "mp4" },
-    { mimeType: "video/mp4", extension: "mp4" },
-    { mimeType: "video/webm;codecs=vp9,opus", extension: "webm" },
-    { mimeType: "video/webm;codecs=vp8,opus", extension: "webm" },
-    { mimeType: "video/webm", extension: "webm" },
+    "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+    "video/mp4",
   ];
-  for (const c of candidates) {
-    if (
-      typeof MediaRecorder !== "undefined" &&
-      MediaRecorder.isTypeSupported(c.mimeType)
-    ) {
-      return c;
-    }
-  }
-  return { mimeType: "", extension: "webm" };
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type));
 }
+
+const VIDEO_EXTENSIONS: Readonly<Record<string, string>> = {
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/x-matroska": "mkv",
+};
 
 function midiToFreq(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -295,22 +293,22 @@ export async function generateChristmasRecapVideo(params: {
   ];
   const combinedStream = new MediaStream(combinedTracks);
 
-  const { mimeType, extension } = pickSupportedMimeType();
-  const recorder = new MediaRecorder(
-    combinedStream,
-    mimeType
-      ? { mimeType, videoBitsPerSecond: 3_200_000 }
-      : { videoBitsPerSecond: 3_200_000 }
-  );
+  const mimeType = pickSupportedMimeType();
+  const recorder = new MediaRecorder(combinedStream, {
+    mimeType,
+    videoBitsPerSecond: 3_200_000,
+  });
 
-  const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (e) => {
-    if (e.data && e.data.size > 0) chunks.push(e.data);
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (event) => {
+    if (event.data.size > 0) chunks.push(event.data);
   };
 
   const recordingFinished = new Promise<Blob>((resolve, reject) => {
     recorder.onstop = () => {
-      resolve(new Blob(chunks, { type: mimeType || "video/webm" }));
+      const actualType = chunks[0]?.type || recorder.mimeType || mimeType || "";
+      const container = actualType.split(";")[0].trim().toLowerCase();
+      resolve(new Blob(chunks, { type: container }));
     };
     recorder.onerror = () => {
       reject(new Error("Ocurrió un error grabando el video navideño."));
@@ -497,7 +495,8 @@ export async function generateChristmasRecapVideo(params: {
   try {
     if (document.hidden) throw interrupted();
 
-    recorder.start(250);
+    // Let the browser finalize a single file with its duration and seek metadata.
+    recorder.start();
     const startPerf = performance.now();
     let previousFrame = startPerf;
     const renderingFinished = new Promise<void>((resolve, reject) => {
@@ -549,6 +548,8 @@ export async function generateChristmasRecapVideo(params: {
     if (audioCtx) void audioCtx.close().catch(() => {});
   }
 
+  const extension = VIDEO_EXTENSIONS[blob.type];
+  if (!extension) throw new Error("El navegador generó un formato de video incompatible.");
   onProgress?.(100);
 
   return {
