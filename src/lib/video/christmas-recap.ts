@@ -539,33 +539,68 @@ export async function generateChristmasRecapVideo(params: {
     ctx.restore();
   };
 
-  recorder.start(250);
-  const startPerf = performance.now();
+  const interrupted = () => new Error(
+    "Se interrumpió la grabación. Volvé a generar el video y mantené esta pestaña visible hasta que termine."
+  );
+  let frameId = 0;
+  let handleVisibilityChange = () => {};
+  let blob: Blob;
 
-  await new Promise<void>((resolve) => {
-    const step = () => {
-      const elapsedSec = (performance.now() - startPerf) / 1000;
-      const pct = Math.min(99, Math.round((elapsedSec / totalSec) * 100));
-      onProgress?.(pct);
+  try {
+    if (document.hidden) throw interrupted();
 
-      if (elapsedSec >= totalSec) {
-        renderFrame(totalSec - 0.01);
-        resolve();
-        return;
-      }
+    recorder.start(250);
+    const startPerf = performance.now();
+    let previousFrame = startPerf;
+    const renderingFinished = new Promise<void>((resolve, reject) => {
+      handleVisibilityChange = () => {
+        if (document.hidden) reject(interrupted());
+      };
+      document.addEventListener("visibilitychange", handleVisibilityChange);
 
-      renderFrame(elapsedSec);
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
+      const step = () => {
+        try {
+          const now = performance.now();
+          // A suspended tab can resume after the timeline has already skipped photos.
+          if (document.hidden || now - previousFrame > 1000) throw interrupted();
+          previousFrame = now;
 
-  recorder.stop();
-  const blob = await recordingFinished;
+          const elapsedSec = (now - startPerf) / 1000;
+          renderFrame(Math.min(elapsedSec, totalSec - 0.01));
+          onProgress?.(Math.min(99, Math.round((elapsedSec / totalSec) * 100)));
 
-  if (audioCtx) {
-    void audioCtx.close().catch(() => {});
+          if (elapsedSec >= totalSec) {
+            resolve();
+          } else {
+            frameId = requestAnimationFrame(step);
+          }
+        } catch (error) {
+          reject(error);
+        }
+      };
+
+      step();
+    });
+
+    // Stop immediately on recorder errors or an unexpected end of the capture.
+    await Promise.race([
+      renderingFinished,
+      recordingFinished.then(() => {
+        throw new Error("La grabación terminó antes de mostrar todas las fotos.");
+      }),
+    ]);
+
+    recorder.stop();
+    blob = await recordingFinished;
+    if (!blob.size) throw new Error("La grabación quedó vacía. Volvé a generar el video.");
+  } finally {
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+    cancelAnimationFrame(frameId);
+    if (recorder.state !== "inactive") recorder.stop();
+    for (const track of combinedTracks) track.stop();
+    if (audioCtx) void audioCtx.close().catch(() => {});
   }
+
   onProgress?.(100);
 
   return {

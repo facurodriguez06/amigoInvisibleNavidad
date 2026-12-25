@@ -350,8 +350,7 @@ export function PhotoRecapStudio({
                   />
                 </div>
                 <p className="mt-1.5 text-xs text-cream-200/80">
-                  Renderizando tus fotos con música de Navidad en HD... no
-                  cierres esta ventana.
+                  Mantén esta pestaña visible hasta que termine de generarse el video.
                 </p>
               </div>
             )}
