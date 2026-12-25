@@ -39,6 +39,7 @@ export function PhotoRecapStudio({
   const [generatedVideo, setGeneratedVideo] =
     useState<GeneratedRecapVideo | null>(null);
 
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -371,11 +372,31 @@ export function PhotoRecapStudio({
                   </button>
                 </div>
                 <video
+                  ref={videoRef}
                   src={generatedVideo.url}
                   controls
                   playsInline
                   className="mx-auto max-h-72 w-full rounded-lg border border-gold-500/40 bg-pine-950"
                 />
+                <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-cream-100">
+                  Ir a una foto
+                  <select
+                    defaultValue=""
+                    className="rounded-md border border-gold-500/60 bg-pine-950 px-3 py-1.5 text-cream-50"
+                    onChange={(event) => {
+                      const select = event.currentTarget;
+                      if (videoRef.current && select.value !== "") {
+                        videoRef.current.currentTime = Number(select.value) + 0.5;
+                      }
+                      select.value = "";
+                    }}
+                  >
+                    <option value="" disabled>Elegir foto</option>
+                    {generatedVideo.photoStartTimes.map((time, index) => (
+                      <option key={time} value={time}>Foto {index + 1}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )}
           </div>

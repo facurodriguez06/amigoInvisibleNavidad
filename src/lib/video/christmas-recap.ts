@@ -207,11 +207,12 @@ export interface GeneratedRecapVideo {
   url: string;
   extension: string;
   durationSec: number;
+  photoStartTimes: readonly number[];
 }
 
 /**
  * Generates a 1280x720 HD Christmas keepsake video directly in the browser
- * combining all shared family photos, Polaroid animations, snowfall,
+ * combining all shared family photos, animated lights, snowfall,
  * synthesized Christmas music, and a "¡Feliz Navidad {year}!" finale.
  */
 export async function generateChristmasRecapVideo(params: {
@@ -232,12 +233,8 @@ export async function generateChristmasRecapVideo(params: {
     );
   }
 
-  // Preload all photo HTMLImageElements
   const loadedImages = await Promise.all(
-    photos.map(async (p) => ({
-      record: p,
-      img: await loadImage(p.imageDataUrl),
-    }))
+    photos.map((photo) => loadImage(photo.imageDataUrl))
   );
 
   const W = 1280;
@@ -261,6 +258,20 @@ export async function generateChristmasRecapVideo(params: {
   const previousCtx = previousFrameCanvas.getContext("2d");
   let lastScene = -2;
   let transitionStart = -1;
+
+  const lights = Array.from({ length: 14 }, (_, i) => ({
+    x: 20 + (i % 7) * 38,
+    side: i < 7 ? 1 : -1,
+    phase: i * 1.79,
+    color: i % 3 === 0 ? "#ff8786" : "#ffd694",
+  }));
+  const snow = Array.from({ length: 48 }, (_, i) => ({
+    x: (i * 193) % W,
+    y: (i * 137) % H,
+    speed: 12 + (i % 6) * 6,
+    radius: 0.75 + (i % 4) * 0.45,
+    phase: i * 2.4,
+  }));
 
   // Set up Web Audio Christmas soundtrack captured into MediaStream
   const AudioCtx =
@@ -324,15 +335,67 @@ export async function generateChristmasRecapVideo(params: {
       }
     }
 
-    ctx.fillStyle = "#171613";
+    ctx.fillStyle = "#12251f";
     ctx.fillRect(0, 0, W, H);
     if (backdrop) ctx.drawImage(backdrop, 0, 0, W, H);
     const wash = ctx.createLinearGradient(0, 0, W, H);
-    wash.addColorStop(0, "rgba(19, 17, 15, 0.92)");
-    wash.addColorStop(0.55, "rgba(28, 24, 21, 0.68)");
-    wash.addColorStop(1, "rgba(19, 17, 15, 0.91)");
+    wash.addColorStop(0, "rgba(9, 33, 27, 0.93)");
+    wash.addColorStop(0.55, "rgba(20, 40, 28, 0.77)");
+    wash.addColorStop(1, "rgba(58, 15, 26, 0.91)");
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, W, H);
+  };
+
+  const drawHolidayLights = (tSec: number) => {
+    ctx.save();
+    ctx.fillStyle = "#ffeede";
+    for (const flake of snow) {
+      const y = (flake.y + tSec * flake.speed) % H;
+      const x = flake.x + Math.sin(tSec * 0.65 + flake.phase) * 14;
+      ctx.globalAlpha = 0.18 + 0.25 * (y / H);
+      ctx.beginPath();
+      ctx.arc(x, y, flake.radius, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    for (const side of [1, -1]) {
+      ctx.save();
+      ctx.translate(side === 1 ? 0 : W, 0);
+      ctx.scale(side, 1);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#55765a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 44);
+      ctx.quadraticCurveTo(150, 96, 270, -10);
+      ctx.stroke();
+
+      for (const light of lights) {
+        if (light.side !== side) continue;
+        const p = light.x / 270;
+        const y = 44 * (1 - p) ** 2 + 192 * (1 - p) * p - 10 * p ** 2;
+        const sway = Math.sin(tSec * 1.8 + light.phase);
+        const glow = 0.65 + 0.35 * Math.sin(tSec * 3 + light.phase);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#9b845f";
+        ctx.beginPath();
+        ctx.moveTo(light.x, y);
+        ctx.lineTo(light.x + sway * 3, y + 9);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.globalAlpha = glow;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = light.color;
+        ctx.fillStyle = light.color;
+        ctx.beginPath();
+        ctx.ellipse(light.x + sway * 3, y + 13, 3.3, 5, sway * 0.2, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   };
 
   const drawPhoto = (img: HTMLImageElement, x: number, y: number, width: number, height: number) => {
@@ -346,12 +409,17 @@ export async function generateChristmasRecapVideo(params: {
     ctx.drawImage(img, x, y, width, height);
   };
 
-  const drawTitle = (img: HTMLImageElement, closing: boolean) => {
+  const drawTitle = (img: HTMLImageElement, closing: boolean, tSec: number) => {
     const { width, height } = fitPhoto(img, 570, 530);
-    drawPhoto(img, 902 - width / 2, H / 2 - height / 2, width, height);
+    const introMotion = Math.min(1, tSec / 0.85);
+    const offset = 38 * (1 - introMotion) ** 3;
+    drawPhoto(img, 902 - width / 2 + offset, H / 2 - height / 2, width, height);
+    ctx.save();
+    ctx.globalAlpha = introMotion;
+    ctx.translate(0, offset * 0.35);
 
     const x = 72;
-    const title = closing ? "Feliz Navidad" : eventTitle;
+    const title = closing ? "¡Feliz Navidad!" : eventTitle;
     let fontSize = 66;
     ctx.font = `italic ${fontSize}px Georgia, serif`;
     let lines = wrapText(ctx, title, 515);
@@ -371,42 +439,21 @@ export async function generateChristmasRecapVideo(params: {
     ctx.fillStyle = "#dcb890";
     ctx.font = "600 19px system-ui, sans-serif";
     ctx.fillText(closing ? eventTitle : `NOCHEBUENA  /  ${year}`, x, top - 72, 510);
-    ctx.fillRect(x, top + (lines.length - 1) * lineHeight + 48, 54, 2);
+    ctx.fillRect(x, top + (lines.length - 1) * lineHeight + 48, 54 * introMotion, 2);
+    ctx.restore();
   };
 
-  const drawSlide = (index: number, progress: number) => {
-    const { img, record } = loadedImages[index];
-    const portrait = img.naturalWidth < img.naturalHeight;
-    const label = record.caption || record.authorName;
-    const scale = 0.97 + 0.03 * (1 - (1 - progress) ** 2);
-    const { width, height } = fitPhoto(img, portrait ? 630 : 1152, portrait ? 610 : 568);
-    const photoW = width * scale;
-    const photoH = height * scale;
-    const centerX = portrait ? 832 : W / 2;
-    drawPhoto(img, centerX - photoW / 2, (portrait ? 360 : 324) - photoH / 2, photoW, photoH);
-
-    ctx.fillStyle = "#f8efe2";
-    ctx.textAlign = portrait ? "left" : "center";
-    ctx.textBaseline = portrait ? "middle" : "alphabetic";
-    const x = portrait ? 80 : W / 2;
-    ctx.font = portrait ? "italic 46px Georgia, serif" : "italic 30px Georgia, serif";
-    if (portrait) {
-      const lines = wrapText(ctx, label, 390);
-      const y = H / 2 - (lines.length - 1) * 27;
-      lines.forEach((line, index) => ctx.fillText(line, x, y + index * 54, 390));
-      if (record.caption) {
-        ctx.font = "18px system-ui, sans-serif";
-        ctx.fillStyle = "#dcb890";
-        ctx.fillText(record.authorName, x, y + (lines.length - 1) * 54 + 44, 390);
-      }
-    } else {
-      ctx.fillText(label, x, record.caption ? 656 : 672, 1090);
-      if (record.caption) {
-        ctx.font = "17px system-ui, sans-serif";
-        ctx.fillStyle = "#dcb890";
-        ctx.fillText(record.authorName, x, 684, 1090);
-      }
-    }
+  const drawSlide = (img: HTMLImageElement, index: number, progress: number) => {
+    const direction = index % 2 === 0 ? -1 : 1;
+    const ease = 1 - (1 - progress) ** 3;
+    const scale = 0.95 + 0.05 * ease;
+    const { width, height } = fitPhoto(img, 1120, 604);
+    ctx.save();
+    ctx.translate(W / 2 + direction * (1 - ease) * 28, H / 2 + 14 * (1 - ease));
+    ctx.rotate(direction * (1 - ease) * 0.024);
+    ctx.scale(scale, scale);
+    drawPhoto(img, -width / 2, -height / 2, width, height);
+    ctx.restore();
   };
 
   const renderFrame = (tSec: number) => {
@@ -422,18 +469,19 @@ export async function generateChristmasRecapVideo(params: {
 
     const closing = tSec >= photosEnd;
     const index = Math.max(0, Math.min(scene, loadedImages.length - 1));
-    const { img } = loadedImages[index];
+    const img = loadedImages[index];
     drawBackdrop(img);
+    drawHolidayLights(tSec);
     if (scene === -1 || closing) {
-      drawTitle(img, closing);
+      drawTitle(img, closing, closing ? tSec - photosEnd : tSec);
     } else {
-      drawSlide(index, (tSec - INTRO_SEC) / PHOTO_SEC - scene);
+      drawSlide(img, index, (tSec - INTRO_SEC) / PHOTO_SEC - scene);
     }
 
-    const transition = (tSec - transitionStart) / 0.36;
+    const transition = (tSec - transitionStart) / 0.44;
     if (transition < 1) {
       ctx.save();
-      ctx.globalAlpha = 1 - transition;
+      ctx.globalAlpha = (1 - transition) ** 2;
       ctx.drawImage(previousFrameCanvas, 0, 0);
       ctx.restore();
     }
@@ -508,5 +556,6 @@ export async function generateChristmasRecapVideo(params: {
     url: URL.createObjectURL(blob),
     extension,
     durationSec: Math.round(totalSec),
+    photoStartTimes: loadedImages.map((_, index) => INTRO_SEC + index * PHOTO_SEC),
   };
 }
